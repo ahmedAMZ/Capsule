@@ -26,6 +26,8 @@ class MainActivity : AppCompatActivity() {
 
         section(column, R.string.s_cat_media, Accent.PRIMARY) {
             option("media", R.drawable.ic_media, R.string.s_media, "━●────")
+            option("call", R.drawable.ic_call, R.string.s_call, "05:12")
+            option("record", R.drawable.ic_record, R.string.s_recording, "00:48")
             option("sleep", R.drawable.ic_sleep, R.string.s_sleep, "15m › 30m")
         }
         section(column, R.string.s_cat_downloads, Accent.SECONDARY) {

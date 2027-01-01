@@ -62,4 +62,6 @@
     <string name="s_isha">العشاء</string>
     <string name="s_pause">إيقاف مؤقت</string>
     <string name="s_resume">تشغيل</string>
+    <string name="s_call">مكالمات الإنترنت</string>
+    <string name="s_recording">تسجيل الصوت والشاشة</string>
 </resources>

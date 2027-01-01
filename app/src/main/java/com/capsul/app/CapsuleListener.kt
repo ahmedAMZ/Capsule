@@ -21,6 +21,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.telecom.TelecomManager
 import android.view.View
 import android.view.ViewGroup
 import android.widget.AbsSeekBar
@@ -57,6 +58,10 @@ class CapsuleListener : NotificationListenerService() {
     }
     private var torchId: String? = null
     private var prayerAlarm = 0L
+    // When each call or recording was first seen, for apps that give no start time
+    private val since = HashMap<String, Long>()
+    // Apps showing a capsule of their own right now
+    private var ownCapsule = emptySet<String>()
     // The last app that played, and when it was paused
     private var lastPlayer: String? = null
     private var pausedAt = 0L
@@ -174,16 +179,17 @@ class CapsuleListener : NotificationListenerService() {
             hide()
             return
         }
+        ownCapsule = activeNotifications.orEmpty()
+            .filter { it.packageName != packageName && hasOwnCapsule(it.notification) }
+            .map { it.packageName }.toSet()
         val controllers = sessions.getActiveSessions(component)
-            .filter { on("media") }
+            .filter { on("media") && it.packageName !in ownCapsule }
         val player = currentPlayer(controllers)
 
-        val downloads = activeNotifications.orEmpty().filter {
+        val downloads = others().filter {
             on("downloads") &&
                 it.packageName != packageName &&
                 it.notification.category != Notification.CATEGORY_TRANSPORT &&
-                // Skip apps that already show their own capsule
-                !it.notification.extras.getBoolean("android.requestPromotedOngoing") &&
                 percent(it) in 0..99
         }
         val download = downloads.firstOrNull()
@@ -199,8 +205,15 @@ class CapsuleListener : NotificationListenerService() {
         val breakDue = awake && on("screen") && minutes >= 30 && minutes % 30 == 0L && minutes / 30 != breakDone
         val waterDue = awake && waterDue()
         val prayer = prayerSoon()
+        since.keys.retainAll(activeNotifications.orEmpty().map { it.key }.toSet())
+        val call = if (on("call")) internetCall() else null
+        val recording = if (on("record")) recording() else null
         when {
             hot && !heatDone && on("heat") -> showHeat()
+            call != null -> showLive("call", call, R.string.s_call, R.drawable.ic_call,
+                call.notification.actions?.take(3).orEmpty())
+            recording != null -> showLive("record", recording, R.string.s_recording, R.drawable.ic_record,
+                listOfNotNull(stopAction(recording.notification)))
             waterDue -> showWater()
             breakDue -> showBreak(minutes)
             timer != null -> showTimer(timer.first, timer.second)
@@ -272,6 +285,65 @@ class CapsuleListener : NotificationListenerService() {
 
     private fun lastController() = sessions.getActiveSessions(component)
         .firstOrNull { it.packageName == lastPlayer }
+
+    // Any app's internet call in progress; the phone's own calls are left to the system
+    private fun internetCall(): StatusBarNotification? {
+        val dialer = getSystemService(TelecomManager::class.java).defaultDialerPackage
+        return others().firstOrNull {
+            val n = it.notification
+            // 1 is ringing and 3 is screening; a ringing call also asks for the full screen
+            val type = n.extras.getInt("android.callType")
+            it.packageName != packageName && it.packageName != dialer &&
+                it.packageName != "com.android.server.telecom" &&
+                n.category == Notification.CATEGORY_CALL &&
+                n.flags and Notification.FLAG_ONGOING_EVENT != 0 &&
+                type != 1 && type != 3 && (type == 2 || n.fullScreenIntent == null)
+        }
+    }
+
+    // A voice or screen recorder: an ongoing notification about recording that can be stopped
+    private fun recording() = others().firstOrNull {
+        val n = it.notification
+        val words = "${it.packageName} ${n.extras.getCharSequence(Notification.EXTRA_TITLE) ?: ""}"
+        it.packageName != packageName && n.category != Notification.CATEGORY_CALL &&
+            // The system has its own chip for screen recording
+            it.packageName != "com.android.systemui" &&
+            n.flags and Notification.FLAG_ONGOING_EVENT != 0 &&
+            (words.contains("record", ignoreCase = true) || "تسجيل" in words) &&
+            stopAction(n) != null
+    }
+
+    private fun stopAction(n: Notification) = n.actions?.firstOrNull { action ->
+        listOf("stop", "done", "save", "إيقاف", "ايقاف", "حفظ").any {
+            action.title?.contains(it, ignoreCase = true) == true
+        }
+    }
+
+    // A running clock since the start, with the app's own buttons
+    private fun showLive(kind: String, sbn: StatusBarNotification, title: Int, icon: Int,
+                         actions: List<Notification.Action>) {
+        val n = sbn.notification
+        val first = since.getOrPut(sbn.key) { System.currentTimeMillis() }
+        val start = if (n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)) n.`when` else first
+        val builder = base(n.extras.getCharSequence(Notification.EXTRA_TITLE) ?: getString(title))
+            .setContentText(getString(title))
+            .setSmallIcon(icon)
+            .setLargeIcon(colorIcon(sbn.packageName))
+            .setContentIntent(n.contentIntent ?: openApp(sbn.packageName))
+            .setWhen(start)
+            .setShowWhen(true)
+            .setUsesChronometer(true)
+        actions.forEach { builder.addAction(0, it.title, it.actionIntent) }
+        show("$kind:${sbn.key}", builder)
+    }
+
+    // A promoted Live Update, or a call style that the system turns into a chip.
+    // 0x40000 is Notification.FLAG_PROMOTED_ONGOING.
+    private fun hasOwnCapsule(n: Notification) = n.flags and 0x40000 != 0 ||
+        n.extras.getBoolean("android.requestPromotedOngoing") ||
+        n.extras.getString(Notification.EXTRA_TEMPLATE)?.endsWith("CallStyle") == true
+
+    private fun others() = activeNotifications.orEmpty().filter { it.packageName !in ownCapsule }
 
     private fun setSleep(minutes: Int) {
         handler.removeCallbacks(sleep)
@@ -506,7 +578,7 @@ class CapsuleListener : NotificationListenerService() {
     }
 
     // Reads the countdown from the clock app's own notification
-    private fun clockTimer(): Pair<StatusBarNotification, Long>? = activeNotifications.orEmpty()
+    private fun clockTimer(): Pair<StatusBarNotification, Long>? = others()
         .filter { "clock" in it.packageName }
         .firstNotNullOfOrNull { sbn -> remaining(sbn.notification)?.let { sbn to it } }
 
@@ -531,8 +603,6 @@ class CapsuleListener : NotificationListenerService() {
     }
 
     private fun showTimer(sbn: StatusBarNotification, left: Long) {
-        // The clock already shows its own capsule, so don't add a second one
-        if (sbn.notification.extras.getBoolean("android.requestPromotedOngoing")) return hide()
         val time = DateUtils.formatElapsedTime((left + 999) / 1000)
         val builder = base(getString(R.string.s_timer))
             .setShortCriticalText(time)
