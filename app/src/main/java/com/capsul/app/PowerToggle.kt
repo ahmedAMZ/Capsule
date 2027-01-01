@@ -20,11 +20,11 @@ class PowerToggle(context: Context) : MaterialButton(context) {
     init {
         setIconResource(R.drawable.ic_power)
         iconGravity = ICON_GRAVITY_TEXT_START
-        iconPadding = (10 * dp).toInt()
-        iconSize = (26 * dp).toInt()
-        textSize = 18f
+        iconPadding = (6 * dp).toInt()
+        iconSize = (18 * dp).toInt()
+        textSize = 14f
         isAllCaps = false
-        minWidth = (120 * dp).toInt()
+        minWidth = (84 * dp).toInt()
         insetTop = 0
         insetBottom = 0
         render()
@@ -62,7 +62,7 @@ class PowerToggle(context: Context) : MaterialButton(context) {
         setTextColor(content)
         iconTint = content
         // Off: rounded square corners. On: full pill.
-        cornerRadius = ((16 + 16 * fraction) * dp).toInt()
+        cornerRadius = ((10 + 10 * fraction) * dp).toInt()
         text = if (on) "On" else "Off"
     }
 }
