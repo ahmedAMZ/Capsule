@@ -42,4 +42,5 @@
     <string name="s_settings">الإعدادات</string>
     <string name="s_apps">التطبيقات</string>
     <string name="s_updates">التحديثات</string>
+    <string name="s_player">المشغّل</string>
 </resources>

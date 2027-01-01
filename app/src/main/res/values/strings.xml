@@ -42,4 +42,5 @@
     <string name="s_settings">Settings</string>
     <string name="s_apps">Apps</string>
     <string name="s_updates">Updates</string>
+    <string name="s_player">Player</string>
 </resources>

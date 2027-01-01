@@ -34,7 +34,7 @@ import androidx.core.graphics.drawable.toBitmap
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private fun MediaMetadata.art(): Bitmap? = getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+fun MediaMetadata.art(): Bitmap? = getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
     ?: getBitmap(MediaMetadata.METADATA_KEY_ART)
     ?: getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
 
@@ -202,6 +202,9 @@ class CapsuleListener : NotificationListenerService() {
             // Live streams have no length, so show the elapsed time
             builder.setShortCriticalText(time).setContentText(time)
         }
+        // Tapping the card opens the app; this button opens our own player
+        builder.addAction(0, getString(R.string.s_player), PendingIntent.getActivity(this, 0,
+            Intent(this, MediaCardActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
         show(player.packageName, builder)
     }
 
