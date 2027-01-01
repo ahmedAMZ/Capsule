@@ -25,11 +25,11 @@ class MainActivity : AppCompatActivity() {
         header(column, 0)
 
         section(column, R.string.s_cat_media, Accent.PRIMARY) {
-            option("media", R.drawable.ic_media, R.string.s_media, "▬┃▭▭▭▭")
+            option("media", R.drawable.ic_media, R.string.s_media, "━●────")
             option("sleep", R.drawable.ic_sleep, R.string.s_sleep, "15m › 30m")
         }
         section(column, R.string.s_cat_downloads, Accent.SECONDARY) {
-            option("downloads", R.drawable.ic_download, R.string.s_downloads, "▬▬┃▭▭▭")
+            option("downloads", R.drawable.ic_download, R.string.s_downloads, "━━●───")
             option("finished", R.drawable.ic_download_done, R.string.s_finished, null)
         }
         section(column, R.string.s_cat_time, Accent.TERTIARY) {
