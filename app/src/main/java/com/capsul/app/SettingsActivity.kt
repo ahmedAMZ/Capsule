@@ -17,7 +17,7 @@ class SettingsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val column = screen()
-        column.label(getString(R.string.s_settings), 28f)
+        header(column, 1)
         section(column, R.string.s_look) {
             option("bar", R.string.s_bar, "▬▬▬───  ↔  45%")
             option("icon", R.string.s_icon, "▶ ▬▬────")
