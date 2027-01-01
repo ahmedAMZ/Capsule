@@ -42,4 +42,8 @@
     <string name="s_estimating">جاري حساب الوقت</string>
     <string name="s_charger">الشاحن %dW</string>
     <string name="s_actual">الفعلي %dW</string>
+    <string name="s_settings">الإعدادات</string>
+    <string name="s_functions">الوظائف</string>
+    <string name="s_apps">التطبيقات</string>
+    <string name="s_updates">التحديثات</string>
 </resources>

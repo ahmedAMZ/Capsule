@@ -42,4 +42,8 @@
     <string name="s_estimating">Estimating time</string>
     <string name="s_charger">Charger %dW</string>
     <string name="s_actual">Now %dW</string>
+    <string name="s_settings">Settings</string>
+    <string name="s_functions">Functions</string>
+    <string name="s_apps">Apps</string>
+    <string name="s_updates">Updates</string>
 </resources>

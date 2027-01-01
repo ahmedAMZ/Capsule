@@ -167,7 +167,7 @@ class CapsuleListener : NotificationListenerService() {
         val max = extras.getInt(Notification.EXTRA_PROGRESS_MAX)
         val percent = (extras.getInt(Notification.EXTRA_PROGRESS) * 100L / max).toInt().coerceIn(0, 100)
         val title = extras.getCharSequence(Notification.EXTRA_TITLE) ?: getString(R.string.s_download)
-        val line = if (on("bar")) line(percent, false) else "$percent%"
+        val line = if (on("bar")) line(percent) else "$percent%"
         show(sbn.key, base(title).setShortCriticalText(line)
             .setSmallIcon(statusIcon(sbn))
             .setLargeIcon(colorIcon(sbn.packageName))
@@ -189,17 +189,19 @@ class CapsuleListener : NotificationListenerService() {
         val time = DateUtils.formatElapsedTime(position / 1000)
         val builder = base(title)
             .setColor(color)
-            .setContentIntent(player.sessionActivity)
+            .setContentIntent(PendingIntent.getActivity(this, 0,
+                Intent(this, MediaCardActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
+            .setSubText(player.metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST))
 
         val mediaNotification = activeNotifications.orEmpty()
             .filter { it.packageName == player.packageName }
             .maxByOrNull { if (it.notification.category == Notification.CATEGORY_TRANSPORT) 1 else 0 }
         builder.setSmallIcon(statusIcon(mediaNotification))
-            .setLargeIcon(colorIcon(player.packageName))
+            .setLargeIcon(player.metadata?.art() ?: colorIcon(player.packageName))
 
         if (duration > 0) {
             val percent = (position * 100 / duration).toInt().coerceIn(0, 100)
-            builder.setShortCriticalText(if (on("bar")) line(percent, true) else time)
+            builder.setShortCriticalText(if (on("bar")) line(percent) else time)
                 .setContentText("$time / ${DateUtils.formatElapsedTime(duration / 1000)}")
                 .setStyle(NotificationCompat.ProgressStyle()
                     .addProgressSegment(NotificationCompat.ProgressStyle.Segment(100).setColor(color))
@@ -298,11 +300,11 @@ class CapsuleListener : NotificationListenerService() {
 
     private fun on(key: String) = prefs.getBoolean(key, true)
 
-    // The left-to-right mark keeps the bar direction in Arabic
-    private fun line(percent: Int, dot: Boolean): String {
-        val length = if (dot) 5 else 6
-        val filled = percent * length / 100
-        return "\u200E" + "━".repeat(filled) + (if (dot) "●" else "") + "─".repeat(length - filled)
+    // Thick for the finished part, thin for the rest, like Android's own bar.
+    // The left-to-right mark keeps the direction in Arabic.
+    private fun line(percent: Int): String {
+        val filled = percent * 6 / 100
+        return "\u200E" + "▬".repeat(filled) + "─".repeat(6 - filled)
     }
 
     // Large icons keep their own colors; the system never tints them

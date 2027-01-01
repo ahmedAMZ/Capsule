@@ -2,6 +2,11 @@ package com.capsul.app
 
 import android.app.Activity
 import android.content.Context
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.view.View
+import com.google.android.material.card.MaterialCardView
+import com.google.android.material.materialswitch.MaterialSwitch
 import android.view.WindowInsets
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -41,4 +46,42 @@ fun LinearLayout.button(value: String, action: () -> Unit) = MaterialButton(cont
     it.setOnClickListener { action() }
     addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
         LinearLayout.LayoutParams.WRAP_CONTENT))
+}
+
+fun Activity.section(column: LinearLayout, title: Int, rows: LinearLayout.() -> Unit) {
+    column.label(getString(title), 14f)
+    val content = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(16), dp(8), dp(16), dp(8))
+        rows()
+    }
+    column.addView(MaterialCardView(this).apply {
+        radius = dp(24).toFloat()
+        strokeWidth = 0
+        addView(content)
+    })
+}
+
+// A switch with a sample of the capsule under it
+fun LinearLayout.option(key: String, title: Int, sample: String, default: Boolean = true) {
+    val prefs = context.getSharedPreferences("capsul", Context.MODE_PRIVATE)
+    addView(MaterialSwitch(context).apply {
+        text = context.getString(title)
+        textSize = 16f
+        minHeight = context.dp(48)
+        isChecked = prefs.getBoolean(key, default)
+        setOnCheckedChangeListener { _, value -> prefs.edit().putBoolean(key, value).apply() }
+    })
+    addView(MaterialTextView(context).apply {
+        text = sample
+        textSize = 12f
+        textDirection = View.TEXT_DIRECTION_LTR
+        setTextColor(Color.WHITE)
+        setPadding(context.dp(10), context.dp(3), context.dp(10), context.dp(3))
+        if (key == "torch") setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_torch, 0, 0, 0)
+        background = GradientDrawable().apply {
+            setColor(0xFF303030.toInt())
+            cornerRadius = context.dp(20).toFloat()
+        }
+    }, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = context.dp(10) })
 }

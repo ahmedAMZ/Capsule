@@ -16,6 +16,10 @@
             </intent-filter>
         </activity>
         <activity android:name=".PermissionsActivity" android:exported="false" />
+        <activity android:name=".MediaCardActivity" android:exported="false"
+            android:excludeFromRecents="true" android:taskAffinity=""
+            android:theme="@style/Theme.Material3.DayNight.Dialog.Alert" />
+        <activity android:name=".SettingsActivity" android:exported="false" />
         <service android:name=".CapsuleListener" android:exported="true"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
