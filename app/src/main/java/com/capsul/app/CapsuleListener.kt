@@ -525,11 +525,11 @@ class CapsuleListener : NotificationListenerService() {
 
     private fun on(key: String) = prefs.getBoolean(key, true)
 
-    // Tall blocks for the finished part, an upright handle, low ones for the rest.
+    // Solid bars for the finished part, an upright handle, hollow ones for the rest.
     // The left-to-right mark keeps the direction in Arabic.
     private fun line(percent: Int): String {
         val filled = percent.coerceIn(0, 100) * 5 / 100
-        return "\u200E" + "▆".repeat(filled) + "┃" + "▂".repeat(5 - filled)
+        return "\u200E" + "▬".repeat(filled) + "┃" + "▭".repeat(5 - filled)
     }
 
     // Large icons keep their own colors; the system never tints them
