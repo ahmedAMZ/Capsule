@@ -23,29 +23,29 @@ class CapsuleActivity : AppCompatActivity() {
         val title = Kinds.names[if (key == "screen") "break" else key] ?: return finish()
         column.label(getString(title), 30f)
         when (key) {
-            "water" -> section(column, R.string.s_reminders, Accent.PRIMARY) {
+            "water" -> section(column, R.string.s_reminders, Accent.ORANGE) {
                 number(R.drawable.ic_water, R.string.s_water_every, "waterEvery", 60,
                     listOf(30, 45, 60, 90, 120), R.string.s_minutes) { remove("waterAt") }
             }
-            "screen" -> section(column, R.string.s_reminders, Accent.PRIMARY) {
+            "screen" -> section(column, R.string.s_reminders, Accent.ORANGE) {
                 number(R.drawable.ic_break, R.string.s_break_every, "breakEvery", 30,
                     listOf(20, 30, 45, 60), R.string.s_minutes)
             }
-            "heat" -> section(column, R.string.s_reminders, Accent.PRIMARY) {
+            "heat" -> section(column, R.string.s_reminders, Accent.YELLOW) {
                 number(R.drawable.ic_heat, R.string.s_heat_limit, "heatLimit", 42,
                     listOf(38, 40, 42, 44, 46), R.string.s_degrees)
             }
-            "torch" -> section(column, R.string.s_durations, Accent.PRIMARY) {
+            "torch" -> section(column, R.string.s_durations, Accent.YELLOW) {
                 val times = listOf(1, 2, 5, 10, 15, 30)
                 number(R.drawable.ic_torch, R.string.s_torch_first, "torchA", 5, times, R.string.s_minutes)
                 number(R.drawable.ic_torch, R.string.s_torch_second, "torchB", 10, times, R.string.s_minutes)
             }
-            "media" -> section(column, R.string.s_durations, Accent.PRIMARY) {
+            "media" -> section(column, R.string.s_durations, Accent.PINK) {
                 val times = listOf(5, 10, 15, 20, 30, 45, 60)
                 number(R.drawable.ic_sleep, R.string.s_sleep_first, "sleepA", 15, times, R.string.s_minutes)
                 number(R.drawable.ic_sleep, R.string.s_sleep_second, "sleepB", 30, times, R.string.s_minutes)
             }
-            "prayer" -> section(column, R.string.s_prayer_settings, Accent.PRIMARY) {
+            "prayer" -> section(column, R.string.s_prayer_settings, Accent.ORANGE) {
                 val methods = listOf(R.string.s_egypt, R.string.s_makkah, R.string.s_mwl,
                     R.string.s_karachi, R.string.s_isna).map { getString(it) }
                 val method = prefs.getInt("prayerMethod", 0)

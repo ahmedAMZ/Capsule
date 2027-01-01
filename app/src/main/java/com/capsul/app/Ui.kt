@@ -67,21 +67,23 @@ private fun View.tone(attr: Int) = MaterialColors.getColor(this, attr)
 // A Material Symbol in a round tonal badge, as in Android 16 Settings
 private fun View.badge(icon: Int, container: Int, content: Int) = ImageView(context).apply {
     setImageResource(icon)
-    imageTintList = ColorStateList.valueOf(this@badge.tone(content))
+    imageTintList = ColorStateList.valueOf(content)
     scaleType = ImageView.ScaleType.CENTER_INSIDE
     setPadding(context.dp(8), context.dp(8), context.dp(8), context.dp(8))
     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     background = GradientDrawable().apply {
         shape = GradientDrawable.OVAL
-        setColor(this@badge.tone(container))
+        setColor(container)
     }
 }
 
-/** The color pair of a section's badges. */
+/** The badge colors of Android 16 Settings: a pastel circle with a deep icon. */
 enum class Accent(val container: Int, val content: Int) {
-    PRIMARY(R.attr.colorPrimaryContainer, R.attr.colorOnPrimaryContainer),
-    SECONDARY(R.attr.colorSecondaryContainer, R.attr.colorOnSecondaryContainer),
-    TERTIARY(R.attr.colorTertiaryContainer, R.attr.colorOnTertiaryContainer)
+    PINK(0xFFFFD8EF.toInt(), 0xFF8C0053.toInt()),
+    SKY(0xFFC2E7FF.toInt(), 0xFF004A77.toInt()),
+    BLUE(0xFFD3E3FD.toInt(), 0xFF0842A0.toInt()),
+    ORANGE(0xFFFFDCC3.toInt(), 0xFF753403.toInt()),
+    YELLOW(0xFFFFE08A.toInt(), 0xFF584400.toInt())
 }
 
 // Android 16 groups: one surface per row, large corners outside, small ones inside
@@ -138,7 +140,7 @@ private fun LinearLayout.row(icon: Int, title: String, sample: String?, end: Vie
     if (sample != null) words.addView(MaterialTextView(context).apply {
         text = sample
         textSize = 13f
-        textDirection = View.TEXT_DIRECTION_LTR
+        textDirection = View.TEXT_DIRECTION_LOCALE
         textAlignment = View.TEXT_ALIGNMENT_VIEW_START
         setTextColor(tone(R.attr.colorOnSurfaceVariant))
     })
@@ -183,7 +185,7 @@ fun LinearLayout.step(icon: Int, title: String, why: String, button: String, gra
         orientation = LinearLayout.VERTICAL
         setPadding(context.dp(16), context.dp(16), context.dp(16), context.dp(10))
     }
-    content.addView(badge(icon, R.attr.colorPrimaryContainer, R.attr.colorOnPrimaryContainer),
+    content.addView(badge(icon, Accent.BLUE.container, Accent.BLUE.content),
         LinearLayout.LayoutParams(context.dp(40), context.dp(40)))
     content.label(title, 18f)
     content.label(why, 14f).setTextColor(tone(R.attr.colorOnSurfaceVariant))

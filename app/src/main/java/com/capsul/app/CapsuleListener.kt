@@ -442,14 +442,21 @@ class CapsuleListener : NotificationListenerService() {
         schedule()
     }
 
-    // The function's icon on a round badge in the wallpaper's colors
-    private fun badge(icon: Drawable): Bitmap {
+    // The function's icon on a round badge, colored like its section
+    private fun accent(key: String) = when (key.substringBefore(':')) {
+        "timer", "water", "break", "prayer" -> Accent.ORANGE
+        "torch", "charging", "heat" -> Accent.YELLOW
+        "done" -> Accent.SKY
+        else -> Accent.PINK
+    }
+
+    private fun badge(icon: Drawable, accent: Accent): Bitmap {
         val bitmap = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        paint.color = getColor(android.R.color.system_accent1_100)
+        paint.color = accent.container
         canvas.drawCircle(64f, 64f, 64f, paint)
-        icon.mutate().setTint(getColor(android.R.color.system_accent1_900))
+        icon.mutate().setTint(accent.content)
         icon.setBounds(28, 28, 100, 100)
         icon.draw(canvas)
         return bitmap
@@ -782,7 +789,7 @@ class CapsuleListener : NotificationListenerService() {
         var n = builder.build()
         // Cards without artwork or an app's icon show what they are about
         if (n.getLargeIcon() == null) {
-            n.smallIcon?.loadDrawable(this)?.let { n = builder.setLargeIcon(badge(it)).build() }
+            n.smallIcon?.loadDrawable(this)?.let { n = builder.setLargeIcon(badge(it, accent(key))).build() }
         }
         val counting = n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)
         // Reposted at least every 10 seconds, to pick up late artwork

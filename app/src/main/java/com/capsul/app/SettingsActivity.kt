@@ -17,19 +17,19 @@ class SettingsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         val column = screen()
         header(column, 1)
-        section(column, R.string.s_look, Accent.PRIMARY) {
-            option("bar", R.drawable.ic_bar, R.string.s_bar, "━━●───  ↔  45%")
+        section(column, R.string.s_look, Accent.PINK) {
+            option("bar", R.drawable.ic_bar, R.string.s_bar, "\u200E━━●───  ↔  45%")
             link(R.drawable.ic_test, R.string.s_test) {
                 if (getSharedPreferences("capsul", MODE_PRIVATE).getBoolean("enabled", true))
                     sendBroadcast(Intent("test").setPackage(packageName))
                 else toast(getString(R.string.s_test_off))
             }
         }
-        section(column, R.string.s_backup, Accent.SECONDARY) {
+        section(column, R.string.s_backup, Accent.SKY) {
             link(R.drawable.ic_download, R.string.s_export) { exporter.launch("capsul-settings.json") }
             link(R.drawable.ic_update, R.string.s_import) { importer.launch(arrayOf("application/json", "text/*", "application/octet-stream")) }
         }
-        section(column, R.string.s_general, Accent.TERTIARY) {
+        section(column, R.string.s_general, Accent.BLUE) {
             link(R.drawable.ic_language, R.string.s_language) {
                 startActivity(Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.parse("package:$packageName")))
             }
@@ -37,7 +37,7 @@ class SettingsActivity : AppCompatActivity() {
                 startActivity(Intent(this@SettingsActivity, PermissionsActivity::class.java))
             }
         }
-        section(column, R.string.s_updates, Accent.PRIMARY) {
+        section(column, R.string.s_updates, Accent.ORANGE) {
             info(R.drawable.ic_info, "Capsul ${BuildConfig.VERSION_NAME}")
             link(R.drawable.ic_update, R.string.s_update) { checkUpdate() }
         }

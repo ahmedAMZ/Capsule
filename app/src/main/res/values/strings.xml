@@ -97,4 +97,16 @@
     <string name="s_saved">Settings saved</string>
     <string name="s_restored">Settings restored</string>
     <string name="s_failed">That didn\'t work</string>
+    <string name="s_d_media">Title, progress and controls for what is playing</string>
+    <string name="s_d_call">Duration and controls for calls made through apps</string>
+    <string name="s_d_record">Recording time, with the recorder’s buttons</string>
+    <string name="s_d_downloads">Progress of downloads and other tasks</string>
+    <string name="s_d_finished">Tells you when a task is done</string>
+    <string name="s_d_timer">Time left on your clock app’s timer</string>
+    <string name="s_d_screen">Reminds you to rest after long screen use</string>
+    <string name="s_d_water">Reminds you to drink water regularly</string>
+    <string name="s_d_prayer">Countdown to the next prayer</string>
+    <string name="s_d_torch">Turn off the flashlight or set auto-off</string>
+    <string name="s_d_charging">Time until full and charger wattage</string>
+    <string name="s_d_heat">Warns you when the battery gets too hot</string>
 </resources>

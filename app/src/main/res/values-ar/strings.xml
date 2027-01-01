@@ -97,4 +97,16 @@
     <string name="s_saved">تم حفظ الإعدادات</string>
     <string name="s_restored">تم استرجاع الإعدادات</string>
     <string name="s_failed">ما نفعش</string>
+    <string name="s_d_media">اسم المقطع وتقدمه وأزرار التحكم فيه</string>
+    <string name="s_d_call">مدة مكالمات التطبيقات وأزرار التحكم فيها</string>
+    <string name="s_d_record">وقت التسجيل وأزرار تطبيق التسجيل</string>
+    <string name="s_d_downloads">تقدم التحميل والمهام من أي تطبيق</string>
+    <string name="s_d_finished">تنبيهك عند اكتمال التحميل أو المهمة</string>
+    <string name="s_d_timer">الوقت المتبقي في مؤقت تطبيق الساعة</string>
+    <string name="s_d_screen">تذكيرك بالراحة بعد استخدام الشاشة لفترة</string>
+    <string name="s_d_water">تذكيرك بشرب الماء على فترات منتظمة</string>
+    <string name="s_d_prayer">عد تنازلي حتى الصلاة القادمة</string>
+    <string name="s_d_torch">إطفاء الكشاف أو ضبط إيقافه تلقائياً</string>
+    <string name="s_d_charging">الوقت المتبقي للشحن وقدرة الشاحن</string>
+    <string name="s_d_heat">تحذيرك عند ارتفاع حرارة البطارية</string>
 </resources>
