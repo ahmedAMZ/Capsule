@@ -1,6 +1,11 @@
 package com.capsul.app
 
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.provider.Settings
+import android.view.View
+import com.google.android.material.card.MaterialCardView
 import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
@@ -34,47 +39,72 @@ class MainActivity : AppCompatActivity() {
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(40)))
         column.addView(header)
 
-        fun option(title: String, key: String, default: Boolean = true) {
-            column.addView(MaterialSwitch(this).apply {
-                text = title
-                textSize = 16f
-                minHeight = dp(56)
-                isChecked = prefs.getBoolean(key, default)
-                setOnCheckedChangeListener { _, value -> prefs.edit().putBoolean(key, value).apply() }
-            })
+        section(column, R.string.s_content) {
+            option("downloads", R.string.s_downloads, "⬇ ━━●───")
+            option("media", R.string.s_media, "▶ ━●────")
+            option("mediaFirst", R.string.s_media_first, "▶ › ⬇", false)
+            option("controls", R.string.s_controls, "⏮ ⏯ ⏭")
+            option("timer", R.string.s_timer, "⏱ 04:59")
+            option("torch", R.string.s_torch, "● 🔦")
+            option("charging", R.string.s_charging, "⚡ 45m 18W")
         }
-        column.label("المحتوى", 14f)
-        option("تقدم التحميلات", "downloads")
-        option("الموسيقى والفيديو", "media")
-        option("الأولوية للميديا على التحميل", "mediaFirst", false)
-        option("أزرار التحكم في الميديا", "controls")
-        option("الكشاف", "torch")
-        option("الشحن", "charging")
-        column.label("الشكل", 14f)
-        option("شريط تقدم بدل الأرقام", "bar")
-        option("أيقونة التطبيق المشغّل", "icon")
-        option("تلوين الشريط بلون التطبيق", "color")
-        column.label("", 8f)
-        column.button("بدء مؤقت") { pickTimer() }
-        column.button("شكل الشريط") { pickStyle() }
-        column.button("استثناء تطبيقات") { pickExcluded() }
-        column.button("الأذونات") { startActivity(Intent(this, PermissionsActivity::class.java)) }
-        column.button("البحث عن تحديث") { checkUpdate() }
+        section(column, R.string.s_look) {
+            option("bar", R.string.s_bar, "━━●───  ↔  45%")
+            option("icon", R.string.s_icon, "▶ ━●────")
+            option("color", R.string.s_color, "🟥 ━━●───")
+            button(getString(R.string.s_style)) { pickStyle() }
+        }
+        section(column, R.string.s_general) {
+            button(getString(R.string.s_excluded)) { pickExcluded() }
+            button(getString(R.string.s_language)) {
+                startActivity(Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.parse("package:$packageName")))
+            }
+            button(getString(R.string.s_permissions)) {
+                startActivity(Intent(this@MainActivity, PermissionsActivity::class.java))
+            }
+            button(getString(R.string.s_update)) { checkUpdate() }
+        }
     }
 
-    private fun pickTimer() {
-        val minutes = listOf(1, 5, 10, 15, 30, 60)
-        MaterialAlertDialogBuilder(this)
-            .setTitle("مدة المؤقت")
-            .setItems(minutes.map { "$it دقيقة" }.toTypedArray()) { _, i ->
-                prefs.edit().putLong("timerEnd", System.currentTimeMillis() + minutes[i] * 60_000L).apply()
+    private fun section(column: LinearLayout, title: Int, rows: LinearLayout.() -> Unit) {
+        column.label(getString(title), 14f)
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+            rows()
+        }
+        column.addView(MaterialCardView(this).apply {
+            radius = dp(24).toFloat()
+            strokeWidth = 0
+            addView(content)
+        })
+    }
+
+    // A switch with a sample of the capsule under it
+    private fun LinearLayout.option(key: String, title: Int, sample: String, default: Boolean = true) {
+        addView(MaterialSwitch(context).apply {
+            text = getString(title)
+            textSize = 16f
+            minHeight = dp(48)
+            isChecked = prefs.getBoolean(key, default)
+            setOnCheckedChangeListener { _, value -> prefs.edit().putBoolean(key, value).apply() }
+        })
+        addView(MaterialTextView(context).apply {
+            text = sample
+            textSize = 12f
+            textDirection = View.TEXT_DIRECTION_LTR
+            setTextColor(Color.WHITE)
+            setPadding(dp(10), dp(3), dp(10), dp(3))
+            background = GradientDrawable().apply {
+                setColor(0xFF303030.toInt())
+                cornerRadius = dp(20).toFloat()
             }
-            .show()
+        }, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = dp(10) })
     }
 
     private fun pickStyle() {
         MaterialAlertDialogBuilder(this)
-            .setTitle("شكل الشريط")
+            .setTitle(getString(R.string.s_style))
             .setSingleChoiceItems(arrayOf("━━●───", "▰▰▰▱▱▱", "●●●○○○"), prefs.getInt("style", 0)) { dialog, i ->
                 prefs.edit().putInt("style", i).apply()
                 dialog.dismiss()
@@ -91,13 +121,13 @@ class MainActivity : AppCompatActivity() {
             .sortedBy { it.second.lowercase() }
         val excluded = prefs.getStringSet("excluded", emptySet()).orEmpty().toMutableSet()
         MaterialAlertDialogBuilder(this)
-            .setTitle("تطبيقات لا تظهر في الكبسولة")
+            .setTitle(getString(R.string.s_excluded))
             .setMultiChoiceItems(apps.map { it.second }.toTypedArray(),
                 BooleanArray(apps.size) { apps[it].first in excluded }) { _, i, checked ->
                 if (checked) excluded.add(apps[i].first) else excluded.remove(apps[i].first)
             }
-            .setPositiveButton("حفظ") { _, _ -> prefs.edit().putStringSet("excluded", excluded).apply() }
-            .setNegativeButton("إلغاء", null)
+            .setPositiveButton(getString(R.string.s_save)) { _, _ -> prefs.edit().putStringSet("excluded", excluded).apply() }
+            .setNegativeButton(getString(R.string.s_cancel), null)
             .show()
     }
 
@@ -111,9 +141,9 @@ class MainActivity : AppCompatActivity() {
                 else release.getJSONArray("assets").getJSONObject(0).getString("browser_download_url")
             }
             runOnUiThread {
-                result.onFailure { toast("تعذر البحث عن تحديث") }
+                result.onFailure { toast(getString(R.string.s_update_failed)) }
                 result.onSuccess { url ->
-                    if (url == null) toast("أنت على أحدث إصدار")
+                    if (url == null) toast(getString(R.string.s_latest))
                     else startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                 }
             }

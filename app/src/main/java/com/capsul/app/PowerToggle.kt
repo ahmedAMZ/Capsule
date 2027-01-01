@@ -63,6 +63,6 @@ class PowerToggle(context: Context) : MaterialButton(context) {
         iconTint = content
         // Off: rounded square corners. On: full pill.
         cornerRadius = ((10 + 10 * fraction) * dp).toInt()
-        text = if (on) "On" else "Off"
+        text = context.getString(if (on) R.string.s_on else R.string.s_off)
     }
 }

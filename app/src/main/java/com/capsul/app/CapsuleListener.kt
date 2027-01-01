@@ -18,6 +18,10 @@ import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Chronometer
+import android.widget.FrameLayout
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.text.format.DateUtils
@@ -66,7 +70,6 @@ class CapsuleListener : NotificationListenerService() {
                     } else it.transportControls.play()
                 }
                 "torchOff" -> torchId?.let { runCatching { camera.setTorchMode(it, false) } }
-                "timerStop" -> prefs.edit().putLong("timerEnd", 0).apply()
             }
             schedule()
         }
@@ -83,15 +86,10 @@ class CapsuleListener : NotificationListenerService() {
         sessions.addOnActiveSessionsChangedListener(sessionsChanged, component, handler)
         prefs.registerOnSharedPreferenceChangeListener(prefsChanged)
         val filter = IntentFilter(Intent.ACTION_POWER_CONNECTED)
-        listOf(Intent.ACTION_POWER_DISCONNECTED, "previous", "next", "toggle", "torchOff", "timerStop")
+        listOf(Intent.ACTION_POWER_DISCONNECTED, "previous", "next", "toggle", "torchOff")
             .forEach(filter::addAction)
         registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
         camera.registerTorchCallback(torch, handler)
-        NotificationManagerCompat.from(this).createNotificationChannel(
-            NotificationChannelCompat.Builder("alerts", NotificationManagerCompat.IMPORTANCE_HIGH)
-                .setName("انتهاء المؤقت").build()
-        )
-        schedule()
     }
 
     override fun onListenerDisconnected() {
@@ -141,22 +139,17 @@ class CapsuleListener : NotificationListenerService() {
                 extras.getInt(Notification.EXTRA_PROGRESS_MAX) > 0 &&
                 extras.getInt(Notification.EXTRA_PROGRESS) < extras.getInt(Notification.EXTRA_PROGRESS_MAX)
         }
-        var end = prefs.getLong("timerEnd", 0)
-        if (end in 1..System.currentTimeMillis()) {
-            alertTimerDone()
-            prefs.edit().putLong("timerEnd", 0).apply()
-            end = 0
-        }
+        val timer = if (on("timer")) clockTimer() else null
         val battery = getSystemService(BatteryManager::class.java)
         val level = battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
         when {
-            end > 0 -> showTimer(end)
+            timer != null -> showTimer(timer.first, timer.second)
             player != null && prefs.getBoolean("mediaFirst", false) -> showMedia(player)
             download != null -> showDownload(download)
             player != null -> showMedia(player)
-            torchId != null && on("torch") -> show("torch", base("الكشاف شغال")
+            torchId != null && on("torch") -> show("torch", base(getString(R.string.s_torch_on))
                 .setShortCriticalText("🔦")
-                .addAction(0, "إطفاء", action("torchOff")))
+                .addAction(0, getString(R.string.s_turn_off), action("torchOff")))
             on("charging") && battery.isCharging && level < 100 -> showCharging(battery)
             else -> {
                 hide()
@@ -171,7 +164,7 @@ class CapsuleListener : NotificationListenerService() {
         val extras = sbn.notification.extras
         val max = extras.getInt(Notification.EXTRA_PROGRESS_MAX)
         val percent = (extras.getInt(Notification.EXTRA_PROGRESS) * 100L / max).toInt().coerceIn(0, 100)
-        val title = extras.getCharSequence(Notification.EXTRA_TITLE) ?: "تحميل"
+        val title = extras.getCharSequence(Notification.EXTRA_TITLE) ?: getString(R.string.s_download)
         val line = if (on("bar")) line(percent) else "$percent%"
         show(sbn.key, base(title).setShortCriticalText(line)
             .setSmallIcon(statusIcon(sbn))
@@ -188,7 +181,7 @@ class CapsuleListener : NotificationListenerService() {
         val moved = if (state.state == PlaybackState.STATE_PLAYING) (passed * state.playbackSpeed).toLong() else 0L
         val position = (state.position + moved).coerceAtLeast(0)
         val duration = player.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
-        val title = player.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: "تشغيل"
+        val title = player.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: getString(R.string.s_playing)
         val color = if (on("color")) appColor(player.packageName) else Color.GRAY
         val time = DateUtils.formatElapsedTime(position / 1000)
         val builder = base(title)
@@ -213,9 +206,9 @@ class CapsuleListener : NotificationListenerService() {
         }
         if (on("controls")) {
             val playing = state.state == PlaybackState.STATE_PLAYING
-            builder.addAction(0, "السابق", action("previous"))
-                .addAction(0, if (playing) "إيقاف مؤقت" else "تشغيل", action("toggle"))
-                .addAction(0, "التالي", action("next"))
+            builder.addAction(0, getString(R.string.s_previous), action("previous"))
+                .addAction(0, getString(if (playing) R.string.s_pause else R.string.s_play), action("toggle"))
+                .addAction(0, getString(R.string.s_next), action("next"))
         }
         show(player.packageName, builder)
     }
@@ -247,42 +240,64 @@ class CapsuleListener : NotificationListenerService() {
         val remaining = battery.computeChargeTimeRemaining()
         val time = if (remaining > 0) {
             val minutes = (remaining + 59_999) / 60_000
-            if (minutes < 60) "${minutes}د" else "%d:%02d".format(Locale.US, minutes / 60, minutes % 60)
+            if (minutes < 60) getString(R.string.s_minutes, minutes) else "%d:%02d".format(Locale.US, minutes / 60, minutes % 60)
         } else "…"
         val watts = if (max > 0) max else now
 
         val details = buildString {
-            append(if (remaining > 0) "باقي $time" else "جاري حساب الوقت")
-            if (max > 0) append(" • الشاحن ${max}W")
-            append(" • الفعلي ${now}W")
+            append(if (remaining > 0) getString(R.string.s_left, time) else getString(R.string.s_estimating))
+            if (max > 0) append(" • " + getString(R.string.s_charger, max))
+            append(" • " + getString(R.string.s_actual, now))
         }
-        show("charging", base("جاري الشحن")
+        show("charging", base(getString(R.string.s_charging_now))
             .setShortCriticalText("$time ${watts}W")
             .setContentText(details))
     }
 
-    private fun showTimer(end: Long) {
-        val left = DateUtils.formatElapsedTime((end - System.currentTimeMillis() + 999) / 1000)
-        show("timer", base("المؤقت")
-            .setShortCriticalText(left)
-            .setContentText(left)
-            .addAction(0, "إلغاء", action("timerStop")))
+    // Reads the countdown from the clock app's own notification
+    private fun clockTimer(): Pair<StatusBarNotification, Long>? = activeNotifications.orEmpty()
+        .filter { "clock" in it.packageName }
+        .firstNotNullOfOrNull { sbn -> remaining(sbn.notification)?.let { sbn to it } }
+
+    private fun remaining(n: Notification): Long? {
+        if (n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER) &&
+            n.extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN)
+        ) return (n.`when` - System.currentTimeMillis()).takeIf { it > 0 }
+        // Some clocks draw the countdown in a custom layout
+        return runCatching {
+            @Suppress("DEPRECATION")
+            val views = n.contentView ?: n.bigContentView
+            val chronometer = findChronometer(views!!.apply(applicationContext, FrameLayout(this)))
+            chronometer?.takeIf { it.isCountDown }
+                ?.let { it.base - SystemClock.elapsedRealtime() }?.takeIf { it > 0 }
+        }.getOrNull()
     }
 
-    private fun alertTimerDone() {
-        val manager = NotificationManagerCompat.from(this)
-        if (manager.areNotificationsEnabled()) manager.notify(2, NotificationCompat.Builder(this, "alerts")
-            .setSmallIcon(R.drawable.ic_capsule)
-            .setContentTitle("انتهى المؤقت")
-            .setAutoCancel(true)
-            .build())
+    private fun findChronometer(view: View): Chronometer? = when (view) {
+        is Chronometer -> view
+        is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { findChronometer(view.getChildAt(it)) }
+        else -> null
+    }
+
+    private fun showTimer(sbn: StatusBarNotification, left: Long) {
+        // The clock already shows its own capsule, so don't add a second one
+        if (sbn.notification.extras.getBoolean("android.requestPromotedOngoing")) return hide()
+        val time = DateUtils.formatElapsedTime((left + 999) / 1000)
+        val builder = base(getString(R.string.s_timer))
+            .setShortCriticalText(time)
+            .setContentText(time)
+            .setSmallIcon(statusIcon(sbn))
+            .setContentIntent(sbn.notification.contentIntent)
+        sbn.notification.actions?.take(3)?.forEach { builder.addAction(0, it.title, it.actionIntent) }
+        show("timer", builder)
     }
 
     private fun on(key: String) = prefs.getBoolean(key, true)
 
     private fun line(percent: Int): String {
         val filled = percent * 5 / 100
-        return when (prefs.getInt("style", 0)) {
+        // The left-to-right mark keeps the bar direction in Arabic
+        return "\u200E" + when (prefs.getInt("style", 0)) {
             1 -> "▰".repeat(percent * 6 / 100) + "▱".repeat(6 - percent * 6 / 100)
             2 -> "●".repeat(percent * 6 / 100) + "○".repeat(6 - percent * 6 / 100)
             else -> "━".repeat(filled) + "●" + "─".repeat(5 - filled)
