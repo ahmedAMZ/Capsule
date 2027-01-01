@@ -34,6 +34,10 @@ import androidx.core.graphics.drawable.toBitmap
 import java.util.Locale
 import kotlin.math.roundToInt
 
+private fun MediaMetadata.art(): Bitmap? = getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+    ?: getBitmap(MediaMetadata.METADATA_KEY_ART)
+    ?: getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+
 class CapsuleListener : NotificationListenerService() {
     private val handler = Handler(Looper.getMainLooper())
     private val tick = Runnable { refresh() }
@@ -48,8 +52,6 @@ class CapsuleListener : NotificationListenerService() {
         schedule()
     }
     private var torchId: String? = null
-    private var pausedPackage: String? = null
-    private var player: MediaController? = null
     private val camera by lazy { getSystemService(CameraManager::class.java) }
     private val torch = object : CameraManager.TorchCallback() {
         override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
@@ -62,14 +64,6 @@ class CapsuleListener : NotificationListenerService() {
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
-                "previous" -> player?.transportControls?.skipToPrevious()
-                "next" -> player?.transportControls?.skipToNext()
-                "toggle" -> player?.let {
-                    if (it.playbackState?.state == PlaybackState.STATE_PLAYING) {
-                        pausedPackage = it.packageName
-                        it.transportControls.pause()
-                    } else it.transportControls.play()
-                }
                 "torchOff" -> torchId?.let { runCatching { camera.setTorchMode(it, false) } }
             }
             schedule()
@@ -87,7 +81,7 @@ class CapsuleListener : NotificationListenerService() {
         sessions.addOnActiveSessionsChangedListener(sessionsChanged, component, handler)
         prefs.registerOnSharedPreferenceChangeListener(prefsChanged)
         val filter = IntentFilter(Intent.ACTION_POWER_CONNECTED)
-        listOf(Intent.ACTION_POWER_DISCONNECTED, "previous", "next", "toggle", "torchOff")
+        listOf(Intent.ACTION_POWER_DISCONNECTED, "torchOff")
             .forEach(filter::addAction)
         registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
         camera.registerTorchCallback(torch, handler)
@@ -126,12 +120,8 @@ class CapsuleListener : NotificationListenerService() {
         val excluded = prefs.getStringSet("excluded", emptySet()).orEmpty()
         val controllers = sessions.getActiveSessions(component)
             .filter { on("media") && it.packageName !in excluded }
-        // Keep a player we paused, so it can be resumed from the capsule
         val player = controllers.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
-            ?: controllers.firstOrNull {
-                it.packageName == pausedPackage && it.playbackState?.state == PlaybackState.STATE_PAUSED
-            }
-        this.player = player
+
         val download = activeNotifications.orEmpty().firstOrNull {
             val extras = it.notification.extras
             on("downloads") && it.packageName !in excluded &&
@@ -145,7 +135,6 @@ class CapsuleListener : NotificationListenerService() {
         val level = battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
         when {
             timer != null -> showTimer(timer.first, timer.second)
-            player != null && prefs.getBoolean("mediaFirst", false) -> showMedia(player)
             download != null -> showDownload(download)
             player != null -> showMedia(player)
             torchId != null && on("torch") -> show("torch", base(getString(R.string.s_torch_on))
@@ -172,7 +161,7 @@ class CapsuleListener : NotificationListenerService() {
             .setSmallIcon(statusIcon(sbn))
             .setLargeIcon(colorIcon(sbn.packageName))
             .setContentText("$percent%")
-            .setContentIntent(sbn.notification.contentIntent)
+            .setContentIntent(sbn.notification.contentIntent ?: openApp(sbn.packageName))
             .setStyle(NotificationCompat.ProgressStyle()
                 .addProgressSegment(NotificationCompat.ProgressStyle.Segment(100))
                 .setProgressTrackerIcon(IconCompat.createWithResource(this, R.drawable.ic_dot))
@@ -186,17 +175,18 @@ class CapsuleListener : NotificationListenerService() {
         val position = (state.position + moved).coerceAtLeast(0)
         val duration = player.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
         val title = player.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: getString(R.string.s_playing)
-        val color = if (on("color")) appColor(player.packageName) else Color.GRAY
+        val color = appColor(player.packageName)
         val time = DateUtils.formatElapsedTime(position / 1000)
         val builder = base(title)
             .setColor(color)
-            .setContentIntent(PendingIntent.getActivity(this, 0,
-                Intent(this, MediaCardActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
             .setSubText(player.metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST))
 
         val mediaNotification = activeNotifications.orEmpty()
             .filter { it.packageName == player.packageName }
             .maxByOrNull { if (it.notification.category == Notification.CATEGORY_TRANSPORT) 1 else 0 }
+        // Tapping opens the playing app
+        builder.setContentIntent(player.sessionActivity
+            ?: mediaNotification?.notification?.contentIntent ?: openApp(player.packageName))
         builder.setSmallIcon(statusIcon(mediaNotification))
             .setLargeIcon(player.metadata?.art() ?: colorIcon(player.packageName))
 
@@ -212,14 +202,13 @@ class CapsuleListener : NotificationListenerService() {
             // Live streams have no length, so show the elapsed time
             builder.setShortCriticalText(time).setContentText(time)
         }
-        if (on("controls")) {
-            val playing = state.state == PlaybackState.STATE_PLAYING
-            builder.addAction(0, "◀◀\uFE0E", action("previous"))
-                .addAction(0, if (playing) "❚❚" else "▶\uFE0E", action("toggle"))
-                .addAction(0, "▶▶\uFE0E", action("next"))
-        }
         show(player.packageName, builder)
     }
+
+    private fun openApp(pkg: String): PendingIntent? =
+        packageManager.getLaunchIntentForPackage(pkg)?.let {
+            PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE)
+        }
 
     // The app's own status bar icon; the launcher icon would tint into a solid blob
     private fun statusIcon(sbn: StatusBarNotification?): IconCompat {

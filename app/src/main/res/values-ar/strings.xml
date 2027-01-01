@@ -4,14 +4,11 @@
     <string name="s_general">عام</string>
     <string name="s_downloads">تقدم التحميلات</string>
     <string name="s_media">الموسيقى والفيديو</string>
-    <string name="s_media_first">الأولوية للميديا على التحميل</string>
-    <string name="s_controls">أزرار التحكم في الميديا</string>
     <string name="s_timer">مؤقت تطبيق الساعة</string>
     <string name="s_torch">الكشاف</string>
     <string name="s_charging">الشحن</string>
     <string name="s_bar">شريط تقدم بدل الأرقام</string>
     <string name="s_icon">أيقونة التطبيق المشغّل</string>
-    <string name="s_color">تلوين الشريط بلون التطبيق</string>
     <string name="s_excluded">استثناء تطبيقات</string>
     <string name="s_language">اللغة</string>
     <string name="s_permissions">الأذونات</string>
@@ -43,7 +40,6 @@
     <string name="s_charger">الشاحن %dW</string>
     <string name="s_actual">الفعلي %dW</string>
     <string name="s_settings">الإعدادات</string>
-    <string name="s_functions">الوظائف</string>
     <string name="s_apps">التطبيقات</string>
     <string name="s_updates">التحديثات</string>
 </resources>

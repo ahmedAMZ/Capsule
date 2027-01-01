@@ -17,15 +17,11 @@ class MainActivity : AppCompatActivity() {
         header(column, 0)
 
         section(column, R.string.s_content) {
-            option("downloads", R.string.s_downloads, "⬇ ▬▬▬───")
-            option("media", R.string.s_media, "▶ ▬▬────")
+            option("downloads", R.string.s_downloads, "⬇ ━━●───")
+            option("media", R.string.s_media, "▶ ━●────")
             option("timer", R.string.s_timer, "⏱ 04:59")
             option("torch", R.string.s_torch, "")
             option("charging", R.string.s_charging, "⚡ 45m 18W")
-        }
-        section(column, R.string.s_functions) {
-            option("controls", R.string.s_controls, "◀◀  ❚❚  ▶▶")
-            option("mediaFirst", R.string.s_media_first, "▶ › ⬇", false)
         }
     }
 }

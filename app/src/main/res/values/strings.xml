@@ -4,14 +4,11 @@
     <string name="s_general">General</string>
     <string name="s_downloads">Download progress</string>
     <string name="s_media">Music and video</string>
-    <string name="s_media_first">Media before downloads</string>
-    <string name="s_controls">Media buttons</string>
     <string name="s_timer">Clock app timer</string>
     <string name="s_torch">Flashlight</string>
     <string name="s_charging">Charging</string>
     <string name="s_bar">Progress bar instead of numbers</string>
     <string name="s_icon">Playing app icon</string>
-    <string name="s_color">App color on the bar</string>
     <string name="s_excluded">Excluded apps</string>
     <string name="s_language">Language</string>
     <string name="s_permissions">Permissions</string>
@@ -43,7 +40,6 @@
     <string name="s_charger">Charger %dW</string>
     <string name="s_actual">Now %dW</string>
     <string name="s_settings">Settings</string>
-    <string name="s_functions">Functions</string>
     <string name="s_apps">Apps</string>
     <string name="s_updates">Updates</string>
 </resources>
