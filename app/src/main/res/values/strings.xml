@@ -8,15 +8,11 @@
     <string name="s_torch">Flashlight</string>
     <string name="s_charging">Charging</string>
     <string name="s_bar">Progress bar instead of numbers</string>
-    <string name="s_icon">Playing app icon</string>
-    <string name="s_excluded">Excluded apps</string>
     <string name="s_language">Language</string>
     <string name="s_permissions">Permissions</string>
     <string name="s_update">Check for update</string>
     <string name="s_latest">You have the latest version</string>
     <string name="s_update_failed">Could not check for an update</string>
-    <string name="s_save">Save</string>
-    <string name="s_cancel">Cancel</string>
     <string name="s_on">On</string>
     <string name="s_off">Off</string>
     <string name="s_welcome">Welcome to Capsul</string>
@@ -40,7 +36,6 @@
     <string name="s_charger">Charger %dW</string>
     <string name="s_actual">Now %dW</string>
     <string name="s_settings">Settings</string>
-    <string name="s_apps">Apps</string>
     <string name="s_updates">Updates</string>
     <string name="s_sleep">Sleep timer</string>
     <string name="s_sleep_left">Sleep in %dm</string>

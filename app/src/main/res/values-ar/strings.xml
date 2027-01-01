@@ -8,15 +8,11 @@
     <string name="s_torch">الكشاف</string>
     <string name="s_charging">الشحن</string>
     <string name="s_bar">شريط تقدم بدل الأرقام</string>
-    <string name="s_icon">أيقونة التطبيق المشغّل</string>
-    <string name="s_excluded">استثناء تطبيقات</string>
     <string name="s_language">اللغة</string>
     <string name="s_permissions">الأذونات</string>
     <string name="s_update">البحث عن تحديث</string>
     <string name="s_latest">أنت على أحدث إصدار</string>
     <string name="s_update_failed">تعذر البحث عن تحديث</string>
-    <string name="s_save">حفظ</string>
-    <string name="s_cancel">إلغاء</string>
     <string name="s_on">تشغيل</string>
     <string name="s_off">إيقاف</string>
     <string name="s_welcome">أهلاً في Capsul</string>
@@ -40,7 +36,6 @@
     <string name="s_charger">الشاحن %dW</string>
     <string name="s_actual">الفعلي %dW</string>
     <string name="s_settings">الإعدادات</string>
-    <string name="s_apps">التطبيقات</string>
     <string name="s_updates">التحديثات</string>
     <string name="s_sleep">مؤقت النوم</string>
     <string name="s_sleep_left">النوم بعد %dد</string>

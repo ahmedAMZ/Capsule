@@ -174,13 +174,12 @@ class CapsuleListener : NotificationListenerService() {
             hide()
             return
         }
-        val excluded = prefs.getStringSet("excluded", emptySet()).orEmpty()
         val controllers = sessions.getActiveSessions(component)
-            .filter { on("media") && it.packageName !in excluded }
+            .filter { on("media") }
         val player = currentPlayer(controllers)
 
         val downloads = activeNotifications.orEmpty().filter {
-            on("downloads") && it.packageName !in excluded &&
+            on("downloads") &&
                 it.packageName != packageName &&
                 it.notification.category != Notification.CATEGORY_TRANSPORT &&
                 // Skip apps that already show their own capsule
@@ -467,7 +466,7 @@ class CapsuleListener : NotificationListenerService() {
     // The app's own status bar icon; the launcher icon would tint into a solid blob
     private fun statusIcon(sbn: StatusBarNotification?): IconCompat {
         val bitmap = runCatching {
-            if (on("icon")) sbn?.notification?.smallIcon?.loadDrawable(this)?.toBitmap(96, 96) else null
+            sbn?.notification?.smallIcon?.loadDrawable(this)?.toBitmap(96, 96)
         }.getOrNull()
         return if (bitmap != null) IconCompat.createWithBitmap(bitmap)
         else IconCompat.createWithResource(this, R.drawable.ic_blank)
@@ -554,7 +553,7 @@ class CapsuleListener : NotificationListenerService() {
     }
 
     // Large icons keep their own colors; the system never tints them
-    private fun colorIcon(pkg: String): Bitmap? = if (!on("icon")) null else runCatching {
+    private fun colorIcon(pkg: String): Bitmap? = runCatching {
         packageManager.getApplicationIcon(pkg).toBitmap(128, 128)
     }.getOrNull()
 

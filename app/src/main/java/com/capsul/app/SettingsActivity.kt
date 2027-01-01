@@ -6,13 +6,11 @@ import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.json.JSONObject
 import java.net.URL
 import kotlin.concurrent.thread
 
 class SettingsActivity : AppCompatActivity() {
-    private val prefs by lazy { getSharedPreferences("capsul", MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -20,10 +18,6 @@ class SettingsActivity : AppCompatActivity() {
         header(column, 1)
         section(column, R.string.s_look, Accent.PRIMARY) {
             option("bar", R.drawable.ic_bar, R.string.s_bar, "━━●───  ↔  45%")
-            option("icon", R.drawable.ic_apps, R.string.s_icon, "━●────")
-        }
-        section(column, R.string.s_apps, Accent.SECONDARY) {
-            link(R.drawable.ic_block, R.string.s_excluded) { pickExcluded() }
         }
         section(column, R.string.s_general, Accent.TERTIARY) {
             link(R.drawable.ic_language, R.string.s_language) {
@@ -37,25 +31,6 @@ class SettingsActivity : AppCompatActivity() {
             info(R.drawable.ic_info, "Capsul ${BuildConfig.VERSION_NAME}")
             link(R.drawable.ic_update, R.string.s_update) { checkUpdate() }
         }
-    }
-
-    private fun pickExcluded() {
-        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val apps = packageManager.queryIntentActivities(launcher, 0)
-            .map { it.activityInfo.packageName to it.loadLabel(packageManager).toString() }
-            .filter { it.first != packageName }
-            .distinctBy { it.first }
-            .sortedBy { it.second.lowercase() }
-        val excluded = prefs.getStringSet("excluded", emptySet()).orEmpty().toMutableSet()
-        MaterialAlertDialogBuilder(this)
-            .setTitle(getString(R.string.s_excluded))
-            .setMultiChoiceItems(apps.map { it.second }.toTypedArray(),
-                BooleanArray(apps.size) { apps[it].first in excluded }) { _, i, checked ->
-                if (checked) excluded.add(apps[i].first) else excluded.remove(apps[i].first)
-            }
-            .setPositiveButton(getString(R.string.s_save)) { _, _ -> prefs.edit().putStringSet("excluded", excluded).apply() }
-            .setNegativeButton(getString(R.string.s_cancel), null)
-            .show()
     }
 
     private fun checkUpdate() {
