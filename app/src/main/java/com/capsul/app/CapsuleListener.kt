@@ -57,6 +57,10 @@ class CapsuleListener : NotificationListenerService() {
         schedule()
     }
     private var torchId: String? = null
+    // The flashlight's auto-off timer
+    private var torchMinutes = 0
+    private var torchAt = 0L
+    private val torchTimeout = Runnable { endTorch() }
     private var prayerAlarm = 0L
     // When each call or recording was first seen, for apps that give no start time
     private val since = HashMap<String, Long>()
@@ -90,7 +94,10 @@ class CapsuleListener : NotificationListenerService() {
     private val camera by lazy { getSystemService(CameraManager::class.java) }
     private val torch = object : CameraManager.TorchCallback() {
         override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
-            if (enabled) torchId = cameraId else if (torchId == cameraId) torchId = null
+            if (enabled) torchId = cameraId else if (torchId == cameraId) {
+                torchId = null
+                setTorchTimer(0)
+            }
             schedule()
         }
     }
@@ -111,6 +118,10 @@ class CapsuleListener : NotificationListenerService() {
                     testUntil = SystemClock.elapsedRealtime() + 8_000
                     dismissedKey = null
                 }
+                // Each tap: off, 1, 5, 10 minutes
+                "torchTimer" -> setTorchTimer(when (torchMinutes) { 0 -> 1; 1 -> 5; 5 -> 10; else -> 0 })
+                // An old wake-up for a timer that was changed does nothing
+                "torchTimeout" -> if (torchAt > 0 && SystemClock.elapsedRealtime() >= torchAt) endTorch()
                 "playPause" -> lastController()?.let {
                     if (it.playbackState?.state == PlaybackState.STATE_PLAYING) it.transportControls.pause()
                     else it.transportControls.play()
@@ -138,7 +149,7 @@ class CapsuleListener : NotificationListenerService() {
         listOf(Intent.ACTION_POWER_DISCONNECTED, "torchOff", "sleep",
             Intent.ACTION_BATTERY_CHANGED,
             Intent.ACTION_SCREEN_ON, Intent.ACTION_SCREEN_OFF, "breakOk", "drank", "waterLater",
-            "playPause", "test", "prayer", Intent.ACTION_TIME_TICK, Intent.ACTION_TIMEZONE_CHANGED)
+            "playPause", "torchTimer", "torchTimeout", "test", "prayer", Intent.ACTION_TIME_TICK, Intent.ACTION_TIMEZONE_CHANGED)
             .forEach(filter::addAction)
         registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
         camera.registerTorchCallback(torch, handler)
@@ -178,7 +189,6 @@ class CapsuleListener : NotificationListenerService() {
     // Repeats every few seconds only while something is active
     private fun refresh() {
         handler.removeCallbacks(tick)
-        if (!on("sleep")) setSleep(0)
         if (!prefs.getBoolean("enabled", true)) {
             setSleep(0)
             hide()
@@ -234,10 +244,7 @@ class CapsuleListener : NotificationListenerService() {
             prayer != null && "prayer:${prayer.second}" != dismissedKey ->
                 showPrayer(prayer.first, prayer.second)
             player != null -> showMedia(player)
-            torchId != null && on("torch") -> show("torch", base(getString(R.string.s_torch_on))
-                .setSmallIcon(R.drawable.ic_torch)
-                .setShowWhen(false)
-                .addAction(0, getString(R.string.s_turn_off), action("torchOff")))
+            torchId != null && on("torch") -> showTorch()
             on("charging") && battery.isCharging && level < 100 -> showCharging(battery)
             else -> {
                 hide()
@@ -250,13 +257,12 @@ class CapsuleListener : NotificationListenerService() {
         handler.postDelayed(tick, 3000)
     }
 
-    // The next prayer once it is 30 minutes away; before that, sets a wake-up for it
+    // The next prayer once it is close enough; before that, sets a wake-up for it
     private fun prayerSoon(): Pair<Int, Long>? {
         if (!prefs.getBoolean("prayer", false) || !prefs.contains("lat")) return null
         val now = System.currentTimeMillis()
-        val next = Prayer.next(now, prefs.getFloat("lat", 0f).toDouble(),
-            prefs.getFloat("lon", 0f).toDouble()) ?: return null
-        val start = next.second - 30 * 60_000L
+        val next = Prayer.next(now, prefs) ?: return null
+        val start = next.second - prefs.getInt("prayerBefore", 30) * 60_000L
         if (now >= start) return next
         if (prayerAlarm != start) {
             prayerAlarm = start
@@ -355,6 +361,40 @@ class CapsuleListener : NotificationListenerService() {
         n.extras.getString(Notification.EXTRA_TEMPLATE)?.endsWith("CallStyle") == true
 
     private fun others() = activeNotifications.orEmpty().filter { it.packageName !in ownCapsule }
+
+    private fun showTorch() {
+        val label = if (torchMinutes == 0) getString(R.string.s_auto_off)
+            else getString(R.string.s_auto_off_in, torchMinutes)
+        val builder = base(getString(R.string.s_torch_on))
+            .setSmallIcon(R.drawable.ic_torch)
+            .setShowWhen(false)
+            .addAction(0, getString(R.string.s_turn_off), action("torchOff"))
+            .addAction(0, label, action("torchTimer"))
+        if (torchMinutes > 0) builder
+            .setWhen(System.currentTimeMillis() + torchAt - SystemClock.elapsedRealtime())
+            .setShowWhen(true)
+            .setUsesChronometer(true)
+            .setChronometerCountDown(true)
+        show("torch", builder)
+    }
+
+    private fun setTorchTimer(minutes: Int) {
+        handler.removeCallbacks(torchTimeout)
+        torchMinutes = minutes
+        torchAt = 0
+        if (minutes == 0) return
+        torchAt = SystemClock.elapsedRealtime() + minutes * 60_000L
+        handler.postDelayed(torchTimeout, minutes * 60_000L)
+        // Backup for when the phone sleeps with the screen off
+        getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(
+            AlarmManager.ELAPSED_REALTIME_WAKEUP, torchAt, action("torchTimeout"))
+    }
+
+    private fun endTorch() {
+        torchId?.let { runCatching { camera.setTorchMode(it, false) } }
+        setTorchTimer(0)
+        schedule()
+    }
 
     private fun setSleep(minutes: Int) {
         handler.removeCallbacks(sleep)
@@ -525,7 +565,7 @@ class CapsuleListener : NotificationListenerService() {
         if (playing) builder.setWhen(System.currentTimeMillis() - position).setShowWhen(true).setUsesChronometer(true)
         else builder.setSmallIcon(R.drawable.ic_pause).setShortCriticalText(time)
         builder.addAction(0, getString(if (playing) R.string.s_pause else R.string.s_resume), action("playPause"))
-        if (playing && on("sleep")) {
+        if (playing) {
             val left = (sleepAt - SystemClock.elapsedRealtime() + 59_999) / 60_000
             val label = if (sleepMinutes == 0) getString(R.string.s_sleep)
                 else getString(R.string.s_sleep_left, left.toInt())

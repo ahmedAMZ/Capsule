@@ -165,8 +165,8 @@ fun LinearLayout.option(key: String, icon: Int, title: Int, sample: String?, def
 }
 
 // A row that opens something
-fun LinearLayout.link(icon: Int, title: Int, action: () -> Unit) {
-    row(icon, context.getString(title), null, null).setOnClickListener { action() }
+fun LinearLayout.link(icon: Int, title: Int, sample: String? = null, action: () -> Unit) {
+    row(icon, context.getString(title), sample, null).setOnClickListener { action() }
 }
 
 // A row that only shows information

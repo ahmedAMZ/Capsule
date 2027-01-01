@@ -62,8 +62,23 @@
     <string name="s_isha">العشاء</string>
     <string name="s_pause">إيقاف مؤقت</string>
     <string name="s_resume">تشغيل</string>
-    <string name="s_call">مكالمات الإنترنت</string>
-    <string name="s_recording">تسجيل الصوت والشاشة</string>
+    <string name="s_call">المكالمات</string>
+    <string name="s_recording">المسجّل</string>
     <string name="s_test">جرّب الكبسولة</string>
     <string name="s_test_off">شغّل Capsul الأول</string>
+    <string name="s_prayer_settings">مواقيت الصلاة</string>
+    <string name="s_method">طريقة الحساب</string>
+    <string name="s_egypt">الهيئة المصرية للمساحة</string>
+    <string name="s_makkah">أم القرى، مكة</string>
+    <string name="s_mwl">رابطة العالم الإسلامي</string>
+    <string name="s_karachi">كراتشي</string>
+    <string name="s_isna">أمريكا الشمالية (ISNA)</string>
+    <string name="s_asr_method">حساب العصر</string>
+    <string name="s_asr_standard">الجمهور</string>
+    <string name="s_asr_hanafi">الحنفي</string>
+    <string name="s_before">الظهور قبل الصلاة</string>
+    <string name="s_adjust">ضبط الدقائق</string>
+    <string name="s_today">مواعيد اليوم</string>
+    <string name="s_auto_off">إطفاء تلقائي</string>
+    <string name="s_auto_off_in">إطفاء بعد %dد</string>
 </resources>

@@ -62,8 +62,23 @@
     <string name="s_isha">Isha</string>
     <string name="s_pause">Pause</string>
     <string name="s_resume">Play</string>
-    <string name="s_call">Internet calls</string>
-    <string name="s_recording">Voice and screen recording</string>
+    <string name="s_call">Calls</string>
+    <string name="s_recording">Recorder</string>
     <string name="s_test">Try the capsule</string>
     <string name="s_test_off">Turn Capsul on first</string>
+    <string name="s_prayer_settings">Prayer times</string>
+    <string name="s_method">Calculation method</string>
+    <string name="s_egypt">Egyptian Survey Authority</string>
+    <string name="s_makkah">Umm al-Qura, Makkah</string>
+    <string name="s_mwl">Muslim World League</string>
+    <string name="s_karachi">Karachi</string>
+    <string name="s_isna">North America (ISNA)</string>
+    <string name="s_asr_method">Asr calculation</string>
+    <string name="s_asr_standard">Standard (Shafi, Maliki, Hanbali)</string>
+    <string name="s_asr_hanafi">Hanafi</string>
+    <string name="s_before">Show before the prayer</string>
+    <string name="s_adjust">Adjust minutes</string>
+    <string name="s_today">Today\'s times</string>
+    <string name="s_auto_off">Auto off</string>
+    <string name="s_auto_off_in">Off after %dm</string>
 </resources>
