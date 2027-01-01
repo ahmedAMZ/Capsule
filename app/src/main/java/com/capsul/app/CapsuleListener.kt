@@ -18,6 +18,7 @@ import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
@@ -34,7 +35,7 @@ import androidx.core.graphics.drawable.toBitmap
 import java.util.Locale
 import kotlin.math.roundToInt
 
-fun MediaMetadata.art(): Bitmap? = getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+private fun MediaMetadata.art(): Bitmap? = getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
     ?: getBitmap(MediaMetadata.METADATA_KEY_ART)
     ?: getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
 
@@ -52,6 +53,26 @@ class CapsuleListener : NotificationListenerService() {
         schedule()
     }
     private var torchId: String? = null
+    private var screenSince = SystemClock.elapsedRealtime()
+    private var screenOffAt = 0L
+    private var screenHidden = false
+    private var breakDone = 0L
+    // Downloads in progress, and the last one that finished
+    private val running = HashMap<String, StatusBarNotification>()
+    private var finished: StatusBarNotification? = null
+    private var finishedUntil = 0L
+    private var hot = false
+    private var heatDone = false
+    private var sleepMinutes = 0
+    private var sleepAt = 0L
+    // Pauses whatever is playing when the sleep timer ends
+    private val sleep = Runnable {
+        sleepMinutes = 0
+        sessions.getActiveSessions(component)
+            .filter { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+            .forEach { it.transportControls.pause() }
+        schedule()
+    }
     private val camera by lazy { getSystemService(CameraManager::class.java) }
     private val torch = object : CameraManager.TorchCallback() {
         override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
@@ -64,6 +85,18 @@ class CapsuleListener : NotificationListenerService() {
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
+                // Each tap: off, 15 minutes, 30 minutes
+                "sleep" -> setSleep(when (sleepMinutes) { 0 -> 15; 15 -> 30; else -> 0 })
+                Intent.ACTION_SCREEN_OFF -> screenOffAt = SystemClock.elapsedRealtime()
+                // Two minutes with the screen off counts as a rest
+                Intent.ACTION_SCREEN_ON -> if (SystemClock.elapsedRealtime() - screenOffAt >= 120_000) {
+                    screenSince = SystemClock.elapsedRealtime()
+                    screenHidden = false
+                    breakDone = 0
+                }
+                "breakOk" -> breakDone = screenMinutes() / 30
+                "drank" -> nextWater(1)
+                "waterLater" -> nextWater(2)
                 "torchOff" -> torchId?.let { runCatching { camera.setTorchMode(it, false) } }
             }
             schedule()
@@ -81,7 +114,9 @@ class CapsuleListener : NotificationListenerService() {
         sessions.addOnActiveSessionsChangedListener(sessionsChanged, component, handler)
         prefs.registerOnSharedPreferenceChangeListener(prefsChanged)
         val filter = IntentFilter(Intent.ACTION_POWER_CONNECTED)
-        listOf(Intent.ACTION_POWER_DISCONNECTED, "torchOff")
+        listOf(Intent.ACTION_POWER_DISCONNECTED, "torchOff", "sleep",
+            Intent.ACTION_BATTERY_CHANGED,
+            Intent.ACTION_SCREEN_ON, Intent.ACTION_SCREEN_OFF, "breakOk", "drank", "waterLater")
             .forEach(filter::addAction)
         registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
         camera.registerTorchCallback(torch, handler)
@@ -93,6 +128,7 @@ class CapsuleListener : NotificationListenerService() {
         unregisterReceiver(receiver)
         camera.unregisterTorchCallback(torch)
         handler.removeCallbacks(tick)
+        setSleep(0)
         hide()
     }
 
@@ -102,7 +138,14 @@ class CapsuleListener : NotificationListenerService() {
 
     override fun onNotificationRemoved(sbn: StatusBarNotification, map: RankingMap, reason: Int) {
         if (sbn.packageName != packageName) schedule()
-        else if (reason == REASON_CANCEL) dismissedKey = shownKey
+        else if (reason == REASON_CANCEL) {
+            dismissedKey = shownKey
+            if (shownKey == "heat") heatDone = true
+            if (shownKey == "screen") screenHidden = true
+            if (shownKey == "break") breakDone = screenMinutes() / 30
+            if (shownKey == "water") nextWater(1)
+            if (shownKey?.startsWith("done:") == true) finished = null
+        }
     }
 
     private fun schedule() {
@@ -113,7 +156,9 @@ class CapsuleListener : NotificationListenerService() {
     // Repeats every second only while something is active
     private fun refresh() {
         handler.removeCallbacks(tick)
+        if (!on("sleep")) setSleep(0)
         if (!prefs.getBoolean("enabled", true)) {
+            setSleep(0)
             hide()
             return
         }
@@ -122,7 +167,7 @@ class CapsuleListener : NotificationListenerService() {
             .filter { on("media") && it.packageName !in excluded }
         val player = controllers.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
 
-        val download = activeNotifications.orEmpty().firstOrNull {
+        val downloads = activeNotifications.orEmpty().filter {
             val extras = it.notification.extras
             on("downloads") && it.packageName !in excluded &&
                 it.packageName != packageName &&
@@ -130,25 +175,140 @@ class CapsuleListener : NotificationListenerService() {
                 extras.getInt(Notification.EXTRA_PROGRESS_MAX) > 0 &&
                 extras.getInt(Notification.EXTRA_PROGRESS) < extras.getInt(Notification.EXTRA_PROGRESS_MAX)
         }
+        val download = downloads.firstOrNull()
+        checkFinished(downloads)
+        val done = finished?.takeIf { on("finished") && SystemClock.elapsedRealtime() < finishedUntil }
         val timer = if (on("timer")) clockTimer() else null
         val battery = getSystemService(BatteryManager::class.java)
         val level = battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        checkHeat()
+        val awake = getSystemService(PowerManager::class.java).isInteractive
+        val minutes = screenMinutes()
+        // The break reminder stays for one minute every half hour
+        val breakDue = awake && on("screen") && minutes >= 30 && minutes % 30 == 0L && minutes / 30 != breakDone
+        val waterDue = awake && waterDue()
         when {
+            hot && !heatDone && on("heat") -> showHeat()
+            waterDue -> showWater()
+            breakDue -> showBreak(minutes)
             timer != null -> showTimer(timer.first, timer.second)
+            done != null -> showFinished(done)
             download != null -> showDownload(download)
             player != null -> showMedia(player)
             torchId != null && on("torch") -> show("torch", base(getString(R.string.s_torch_on))
                 .setSmallIcon(R.drawable.ic_torch)
+                .setColor(0xFFFFD600.toInt())
                 .setShowWhen(false)
                 .addAction(0, getString(R.string.s_turn_off), action("torchOff")))
             on("charging") && battery.isCharging && level < 100 -> showCharging(battery)
+            awake && on("screen") && !screenHidden -> showScreen(minutes)
             else -> {
                 hide()
                 dismissedKey = null
+                // Keep checking for the water reminder while the screen is on
+                if (awake && on("water")) handler.postDelayed(tick, 30_000)
                 return
             }
         }
         handler.postDelayed(tick, 1000)
+    }
+
+    private fun setSleep(minutes: Int) {
+        handler.removeCallbacks(sleep)
+        sleepMinutes = minutes
+        if (minutes == 0) return
+        sleepAt = SystemClock.elapsedRealtime() + minutes * 60_000L
+        handler.postDelayed(sleep, minutes * 60_000L)
+    }
+
+    private fun temperature() = (registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        ?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0) / 10
+
+    // Warns at 42° and resets below 40°, so it does not flicker
+    private fun checkHeat() {
+        val degrees = temperature()
+        if (degrees >= 42) hot = true
+        else if (degrees < 40) {
+            hot = false
+            heatDone = false
+        }
+    }
+
+    private fun showHeat() {
+        val degrees = "${temperature()}°C"
+        show("heat", base(getString(R.string.s_hot))
+            .setShortCriticalText(degrees)
+            .setContentText(degrees))
+    }
+
+    private fun screenMinutes() = (SystemClock.elapsedRealtime() - screenSince) / 60_000
+
+    private fun showScreen(minutes: Long) {
+        val time = getString(R.string.s_minutes, minutes)
+        show("screen", base(getString(R.string.s_screen))
+            .setShortCriticalText(time)
+            .setContentText(time))
+    }
+
+    private fun showBreak(minutes: Long) {
+        show("break", base(getString(R.string.s_break))
+            .setShortCriticalText(getString(R.string.s_minutes, minutes))
+            .setContentText(getString(R.string.s_break))
+            .addAction(0, getString(R.string.s_ok), action("breakOk")))
+    }
+
+    private fun waterDue(): Boolean {
+        if (!on("water")) {
+            if (prefs.contains("waterAt")) prefs.edit().remove("waterAt").apply()
+            return false
+        }
+        if (!prefs.contains("waterAt")) nextWater(1)
+        return System.currentTimeMillis() >= prefs.getLong("waterAt", 0)
+    }
+
+    private fun nextWater(hours: Int) =
+        prefs.edit().putLong("waterAt", System.currentTimeMillis() + hours * 3_600_000L).apply()
+
+    private fun showWater() {
+        show("water", base(getString(R.string.s_drink))
+            .setShortCriticalText("💧")
+            .setContentText(getString(R.string.s_drink))
+            .addAction(0, getString(R.string.s_drank), action("drank"))
+            .addAction(0, getString(R.string.s_later), action("waterLater")))
+    }
+
+    // A download that left the list counts as finished only if it was nearly complete,
+    // so a cancelled one shows nothing
+    private fun checkFinished(downloads: List<StatusBarNotification>) {
+        val active = downloads.map { it.key }.toSet()
+        val posted = activeNotifications.orEmpty().associateBy { it.key }
+        running.keys.filter { it !in active }.forEach { key ->
+            val last = running.remove(key) ?: return@forEach
+            val now = posted[key]
+            val max = now?.notification?.extras?.getInt(Notification.EXTRA_PROGRESS_MAX) ?: 0
+            val full = max > 0 && now!!.notification.extras.getInt(Notification.EXTRA_PROGRESS) >= max
+            if (full || (max == 0 && percent(last) >= 90)) {
+                finished = now ?: last
+                finishedUntil = SystemClock.elapsedRealtime() + 8_000
+            }
+        }
+        downloads.forEach { running[it.key] = it }
+    }
+
+    private fun percent(sbn: StatusBarNotification): Int {
+        val extras = sbn.notification.extras
+        val max = extras.getInt(Notification.EXTRA_PROGRESS_MAX)
+        return if (max > 0) (extras.getInt(Notification.EXTRA_PROGRESS) * 100L / max).toInt() else 0
+    }
+
+    private fun showFinished(sbn: StatusBarNotification) {
+        show("done:${sbn.key}", base(sbn.notification.extras.getCharSequence(Notification.EXTRA_TITLE)
+                ?: getString(R.string.s_finished))
+            .setShortCriticalText("✓")
+            .setContentText(getString(R.string.s_finished))
+            .setSmallIcon(statusIcon(sbn))
+            .setLargeIcon(colorIcon(sbn.packageName))
+            .setContentIntent(sbn.notification.contentIntent ?: openApp(sbn.packageName)))
     }
 
     private fun showDownload(sbn: StatusBarNotification) {
@@ -202,9 +362,12 @@ class CapsuleListener : NotificationListenerService() {
             // Live streams have no length, so show the elapsed time
             builder.setShortCriticalText(time).setContentText(time)
         }
-        // Tapping the card opens the app; this button opens our own player
-        builder.addAction(0, getString(R.string.s_player), PendingIntent.getActivity(this, 0,
-            Intent(this, MediaCardActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
+        if (on("sleep")) {
+            val left = (sleepAt - SystemClock.elapsedRealtime() + 59_999) / 60_000
+            val label = if (sleepMinutes == 0) getString(R.string.s_sleep)
+                else getString(R.string.s_sleep_left, left.toInt())
+            builder.addAction(0, label, action("sleep"))
+        }
         show(player.packageName, builder)
     }
 
@@ -294,11 +457,11 @@ class CapsuleListener : NotificationListenerService() {
 
     private fun on(key: String) = prefs.getBoolean(key, true)
 
-    // Same shape as the bar in the app icon: thick line, round knob, thin track.
+    // Same shape as the bar in the app icon: thick line, upright handle, thin track.
     // The left-to-right mark keeps the direction in Arabic.
     private fun line(percent: Int): String {
         val filled = percent.coerceIn(0, 100) * 5 / 100
-        return "\u200E" + "━".repeat(filled) + "●" + "─".repeat(5 - filled)
+        return "\u200E" + "━".repeat(filled) + "┃" + "─".repeat(5 - filled)
     }
 
     // Large icons keep their own colors; the system never tints them

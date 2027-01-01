@@ -97,7 +97,7 @@ fun Activity.header(column: LinearLayout, selected: Int) {
         textSize = 28f
     }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
     row.addView(PowerToggle(this),
-        LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(40)))
+        LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(44)))
     column.addView(row)
 
     val screens = listOf(MainActivity::class.java, SettingsActivity::class.java)

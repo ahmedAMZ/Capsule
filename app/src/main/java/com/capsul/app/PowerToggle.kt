@@ -4,12 +4,13 @@ import android.animation.ArgbEvaluator
 import android.animation.ValueAnimator
 import android.content.Context
 import android.content.res.ColorStateList
-import android.view.animation.OvershootInterpolator
+import android.graphics.drawable.RotateDrawable
+import androidx.core.content.ContextCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.R as M
 
-/** On/Off pill: morphs its corners and fades its colors when tapped. */
+/** On/Off pill: the power symbol turns and the colors fade when tapped. */
 class PowerToggle(context: Context) : MaterialButton(context) {
     private val prefs = context.getSharedPreferences("capsul", Context.MODE_PRIVATE)
     private var on = prefs.getBoolean("enabled", true)
@@ -18,13 +19,18 @@ class PowerToggle(context: Context) : MaterialButton(context) {
     private val dp = resources.displayMetrics.density
 
     init {
-        setIconResource(R.drawable.ic_power)
+        // Lies on its side when off, stands upright when on
+        icon = RotateDrawable().apply {
+            drawable = ContextCompat.getDrawable(context, R.drawable.ic_power)
+            fromDegrees = -90f
+            toDegrees = 0f
+        }
         iconGravity = ICON_GRAVITY_TEXT_START
         iconPadding = (6 * dp).toInt()
         iconSize = (18 * dp).toInt()
         textSize = 14f
         isAllCaps = false
-        minWidth = (84 * dp).toInt()
+        minWidth = (80 * dp).toInt()
         insetTop = 0
         insetBottom = 0
         render()
@@ -37,19 +43,13 @@ class PowerToggle(context: Context) : MaterialButton(context) {
 
         animator?.cancel()
         animator = ValueAnimator.ofFloat(fraction, if (on) 1f else 0f).apply {
-            duration = 350
+            duration = 300
             addUpdateListener {
                 fraction = it.animatedValue as Float
                 render()
             }
             start()
         }
-
-        // Squeeze, then spring back
-        scaleX = 0.88f
-        scaleY = 0.88f
-        animate().scaleX(1f).scaleY(1f).setDuration(400)
-            .setInterpolator(OvershootInterpolator(3f)).start()
     }
 
     private fun blend(off: Int, onColor: Int) = ArgbEvaluator().evaluate(
@@ -61,8 +61,8 @@ class PowerToggle(context: Context) : MaterialButton(context) {
         backgroundTintList = ColorStateList.valueOf(background)
         setTextColor(content)
         iconTint = content
-        // Off: rounded square corners. On: full pill.
-        cornerRadius = ((10 + 10 * fraction) * dp).toInt()
+        cornerRadius = (22 * dp).toInt()
+        icon?.level = (fraction * 10_000).toInt()
         text = context.getString(if (on) R.string.s_on else R.string.s_off)
     }
 }

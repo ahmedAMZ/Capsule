@@ -42,5 +42,15 @@
     <string name="s_settings">الإعدادات</string>
     <string name="s_apps">التطبيقات</string>
     <string name="s_updates">التحديثات</string>
-    <string name="s_player">المشغّل</string>
+    <string name="s_sleep">مؤقت النوم</string>
+    <string name="s_sleep_left">النوم بعد %dد</string>
+    <string name="s_hot">البطارية سخنة</string>
+    <string name="s_screen">استخدام الشاشة</string>
+    <string name="s_break">خد استراحة</string>
+    <string name="s_ok">تمام</string>
+    <string name="s_water">تذكير شرب المية</string>
+    <string name="s_drink">اشرب مية</string>
+    <string name="s_drank">شربت</string>
+    <string name="s_later">بعد ساعتين</string>
+    <string name="s_finished">اكتمل التحميل</string>
 </resources>

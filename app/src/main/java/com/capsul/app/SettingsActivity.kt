@@ -19,8 +19,8 @@ class SettingsActivity : AppCompatActivity() {
         val column = screen()
         header(column, 1)
         section(column, R.string.s_look) {
-            option("bar", R.string.s_bar, "━━●───  ↔  45%")
-            option("icon", R.string.s_icon, "▶ ━●────")
+            option("bar", R.string.s_bar, "━━┃───  ↔  45%")
+            option("icon", R.string.s_icon, "▶ ━┃────")
         }
         section(column, R.string.s_apps) {
             button(getString(R.string.s_excluded)) { pickExcluded() }
