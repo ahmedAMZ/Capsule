@@ -9,7 +9,7 @@
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
     </queries>
-    <application android:label="Capsul" android:supportsRtl="true" android:localeConfig="@xml/locales" android:icon="@mipmap/ic_launcher" android:theme="@style/Theme.Material3.DynamicColors.DayNight.NoActionBar">
+    <application android:label="Capsul" android:supportsRtl="true" android:localeConfig="@xml/locales" android:icon="@mipmap/ic_launcher" android:theme="@style/Theme.Capsul">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

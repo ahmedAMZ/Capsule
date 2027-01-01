@@ -12,6 +12,9 @@ import android.os.BatteryManager
 import android.content.ComponentName
 import android.content.SharedPreferences
 import android.graphics.Bitmap
+import android.graphics.drawable.Drawable
+import android.graphics.Paint
+import android.graphics.Canvas
 import android.graphics.Color
 import android.media.MediaMetadata
 import android.media.session.MediaController
@@ -58,8 +61,8 @@ class CapsuleListener : NotificationListenerService() {
     }
     private var torchId: String? = null
     // The flashlight's auto-off timer
-    private var torchMinutes = 0
     private var torchAt = 0L
+    private var torchMinutes = 0
     private val torchTimeout = Runnable { endTorch() }
     private var prayerAlarm = 0L
     // When each call or recording was first seen, for apps that give no start time
@@ -69,6 +72,8 @@ class CapsuleListener : NotificationListenerService() {
     private var posted = ""
     private var postedWhen = 0L
     private var testUntil = 0L
+    // Just after plugging in, charging goes ahead of everything else
+    private var plugUntil = 0L
     // The last app that played, and when it was paused
     private var lastPlayer: String? = null
     private var pausedAt = 0L
@@ -106,22 +111,32 @@ class CapsuleListener : NotificationListenerService() {
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
-                // Each tap: off, 15 minutes, 30 minutes
-                "sleep" -> setSleep(when (sleepMinutes) { 0 -> 15; 15 -> 30; else -> 0 })
+                // Tapping the running timer again cancels it
+                "sleep15" -> setSleep(if (sleepMinutes == 15) 0 else 15)
+                "sleep30" -> setSleep(if (sleepMinutes == 30) 0 else 30)
                 Intent.ACTION_SCREEN_OFF -> screenOffAt = SystemClock.elapsedRealtime()
                 // Two minutes with the screen off counts as a rest
                 Intent.ACTION_SCREEN_ON -> if (SystemClock.elapsedRealtime() - screenOffAt >= 120_000) {
                     screenSince = SystemClock.elapsedRealtime()
                     breakDone = 0
                 }
+                Intent.ACTION_POWER_CONNECTED -> {
+                    plugUntil = SystemClock.elapsedRealtime() + 15_000
+                    dismissedKey = null
+                }
+                Intent.ACTION_POWER_DISCONNECTED -> {
+                    plugUntil = 0
+                    if (shownKey == "charging") hide()
+                }
                 "test" -> {
                     testUntil = SystemClock.elapsedRealtime() + 8_000
                     dismissedKey = null
                 }
-                // Each tap: off, 1, 5, 10 minutes
-                "torchTimer" -> setTorchTimer(when (torchMinutes) { 0 -> 1; 1 -> 5; 5 -> 10; else -> 0 })
                 // An old wake-up for a timer that was changed does nothing
                 "torchTimeout" -> if (torchAt > 0 && SystemClock.elapsedRealtime() >= torchAt) endTorch()
+                // Tapping the running timer again cancels it
+                "torch5" -> setTorchTimer(if (torchMinutes == 5) 0 else 5)
+                "torch10" -> setTorchTimer(if (torchMinutes == 10) 0 else 10)
                 "playPause" -> lastController()?.let {
                     if (it.playbackState?.state == PlaybackState.STATE_PLAYING) it.transportControls.pause()
                     else it.transportControls.play()
@@ -146,10 +161,10 @@ class CapsuleListener : NotificationListenerService() {
         sessions.addOnActiveSessionsChangedListener(sessionsChanged, component, handler)
         prefs.registerOnSharedPreferenceChangeListener(prefsChanged)
         val filter = IntentFilter(Intent.ACTION_POWER_CONNECTED)
-        listOf(Intent.ACTION_POWER_DISCONNECTED, "torchOff", "sleep",
+        listOf(Intent.ACTION_POWER_DISCONNECTED, "torchOff", "sleep15", "sleep30",
             Intent.ACTION_BATTERY_CHANGED,
             Intent.ACTION_SCREEN_ON, Intent.ACTION_SCREEN_OFF, "breakOk", "drank", "waterLater",
-            "playPause", "torchTimer", "torchTimeout", "test", "prayer", Intent.ACTION_TIME_TICK, Intent.ACTION_TIMEZONE_CHANGED)
+            "playPause", "torch5", "torch10", "torchTimeout", "test", "prayer", Intent.ACTION_TIME_TICK, Intent.ACTION_TIMEZONE_CHANGED)
             .forEach(filter::addAction)
         registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
         camera.registerTorchCallback(torch, handler)
@@ -223,7 +238,12 @@ class CapsuleListener : NotificationListenerService() {
         since.keys.retainAll(activeNotifications.orEmpty().map { it.key }.toSet())
         val call = if (on("call")) internetCall() else null
         val recording = if (on("record")) recording() else null
+        // Plugged in, not "charging": a full or paused battery keeps the capsule too
+        val plugged = on("charging") && (registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            ?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
+
         when {
+            plugged && SystemClock.elapsedRealtime() < plugUntil -> showCharging(battery)
             SystemClock.elapsedRealtime() < testUntil -> show("test", base(getString(R.string.s_test))
                 .setContentText("45%")
                 .setShortCriticalText(if (on("bar")) line(45) else "45%")
@@ -245,7 +265,7 @@ class CapsuleListener : NotificationListenerService() {
                 showPrayer(prayer.first, prayer.second)
             player != null -> showMedia(player)
             torchId != null && on("torch") -> showTorch()
-            on("charging") && battery.isCharging && level < 100 -> showCharging(battery)
+            plugged -> showCharging(battery)
             else -> {
                 hide()
                 dismissedKey = null
@@ -363,14 +383,16 @@ class CapsuleListener : NotificationListenerService() {
     private fun others() = activeNotifications.orEmpty().filter { it.packageName !in ownCapsule }
 
     private fun showTorch() {
-        val label = if (torchMinutes == 0) getString(R.string.s_auto_off)
-            else getString(R.string.s_auto_off_in, torchMinutes)
+        fun label(minutes: Int) = (if (torchMinutes == minutes) "✓ " else "") +
+            getString(R.string.s_minutes, minutes)
         val builder = base(getString(R.string.s_torch_on))
             .setSmallIcon(R.drawable.ic_torch)
             .setShowWhen(false)
             .addAction(0, getString(R.string.s_turn_off), action("torchOff"))
-            .addAction(0, label, action("torchTimer"))
-        if (torchMinutes > 0) builder
+            .setContentText(getString(R.string.s_auto_off))
+            .addAction(0, label(5), action("torch5"))
+            .addAction(0, label(10), action("torch10"))
+        if (torchAt > 0) builder
             .setWhen(System.currentTimeMillis() + torchAt - SystemClock.elapsedRealtime())
             .setShowWhen(true)
             .setUsesChronometer(true)
@@ -380,8 +402,8 @@ class CapsuleListener : NotificationListenerService() {
 
     private fun setTorchTimer(minutes: Int) {
         handler.removeCallbacks(torchTimeout)
-        torchMinutes = minutes
         torchAt = 0
+        torchMinutes = minutes
         if (minutes == 0) return
         torchAt = SystemClock.elapsedRealtime() + minutes * 60_000L
         handler.postDelayed(torchTimeout, minutes * 60_000L)
@@ -394,6 +416,19 @@ class CapsuleListener : NotificationListenerService() {
         torchId?.let { runCatching { camera.setTorchMode(it, false) } }
         setTorchTimer(0)
         schedule()
+    }
+
+    // The function's icon on a round badge in the wallpaper's colors
+    private fun badge(icon: Drawable): Bitmap {
+        val bitmap = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.color = getColor(android.R.color.system_accent1_100)
+        canvas.drawCircle(64f, 64f, 64f, paint)
+        icon.mutate().setTint(getColor(android.R.color.system_accent1_900))
+        icon.setBounds(28, 28, 100, 100)
+        icon.draw(canvas)
+        return bitmap
     }
 
     private fun setSleep(minutes: Int) {
@@ -566,10 +601,11 @@ class CapsuleListener : NotificationListenerService() {
         else builder.setSmallIcon(R.drawable.ic_pause).setShortCriticalText(time)
         builder.addAction(0, getString(if (playing) R.string.s_pause else R.string.s_resume), action("playPause"))
         if (playing) {
-            val left = (sleepAt - SystemClock.elapsedRealtime() + 59_999) / 60_000
-            val label = if (sleepMinutes == 0) getString(R.string.s_sleep)
-                else getString(R.string.s_sleep_left, left.toInt())
-            builder.addAction(0, label, action("sleep"))
+            for (minutes in listOf(15, 30)) {
+                val label = (if (sleepMinutes == minutes) "✓ " else "") +
+                    getString(R.string.s_sleep_for, minutes)
+                builder.addAction(0, label, action("sleep$minutes"))
+            }
         }
         show(player.packageName, builder)
     }
@@ -617,7 +653,9 @@ class CapsuleListener : NotificationListenerService() {
         }
         show("charging", base(getString(R.string.s_charging_now))
             .setSmallIcon(R.drawable.ic_charging)
-            .setShortCriticalText("$time ${watts}W")
+            .setShortCriticalText(
+                if (battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) >= 100) "100%"
+                else "$time ${watts}W")
             .setContentText(details))
     }
 
@@ -711,7 +749,11 @@ class CapsuleListener : NotificationListenerService() {
         shownKey = key
         val manager = NotificationManagerCompat.from(this)
         if (!manager.areNotificationsEnabled()) return
-        val n = builder.build()
+        var n = builder.build()
+        // Cards without artwork or an app's icon show what they are about
+        if (n.getLargeIcon() == null) {
+            n.smallIcon?.loadDrawable(this)?.let { n = builder.setLargeIcon(badge(it)).build() }
+        }
         val counting = n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)
         // Reposted at least every 10 seconds, to pick up late artwork
         val content = listOf(key, SystemClock.elapsedRealtime() / 10_000, counting,

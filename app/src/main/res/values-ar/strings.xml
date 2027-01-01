@@ -37,8 +37,6 @@
     <string name="s_actual">الفعلي %dW</string>
     <string name="s_settings">الإعدادات</string>
     <string name="s_updates">التحديثات</string>
-    <string name="s_sleep">مؤقت النوم</string>
-    <string name="s_sleep_left">النوم بعد %dد</string>
     <string name="s_hot">البطارية سخنة</string>
     <string name="s_screen">استخدام الشاشة</string>
     <string name="s_break">خد استراحة</string>
@@ -79,8 +77,10 @@
     <string name="s_before">الظهور قبل الصلاة</string>
     <string name="s_adjust">ضبط الدقائق</string>
     <string name="s_today">مواعيد اليوم</string>
-    <string name="s_auto_off">إطفاء تلقائي</string>
-    <string name="s_auto_off_in">إطفاء بعد %dد</string>
     <string name="s_location">الموقع</string>
     <string name="s_location_why">لحساب مواقيت الصلاة، ويكفي الموقع التقريبي</string>
+    <string name="s_no_timer">بدون مؤقت</string>
+    <string name="s_no_timer">من غير مؤقت</string>
+    <string name="s_auto_off">إطفاء تلقائي</string>
+    <string name="s_sleep_for">نوم %dد</string>
 </resources>

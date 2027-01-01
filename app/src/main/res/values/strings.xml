@@ -37,8 +37,6 @@
     <string name="s_actual">Now %dW</string>
     <string name="s_settings">Settings</string>
     <string name="s_updates">Updates</string>
-    <string name="s_sleep">Sleep timer</string>
-    <string name="s_sleep_left">Sleep in %dm</string>
     <string name="s_hot">Battery is hot</string>
     <string name="s_screen">Screen time</string>
     <string name="s_break">Take a break</string>
@@ -79,8 +77,10 @@
     <string name="s_before">Show before the prayer</string>
     <string name="s_adjust">Adjust minutes</string>
     <string name="s_today">Today\'s times</string>
-    <string name="s_auto_off">Auto off</string>
-    <string name="s_auto_off_in">Off after %dm</string>
     <string name="s_location">Location</string>
     <string name="s_location_why">To calculate prayer times. Approximate location is enough</string>
+    <string name="s_no_timer">No timer</string>
+    <string name="s_no_timer">No timer</string>
+    <string name="s_auto_off">Auto off</string>
+    <string name="s_sleep_for">Sleep %dm</string>
 </resources>
