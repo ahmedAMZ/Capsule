@@ -10,6 +10,7 @@ import android.hardware.camera2.CameraManager
 import android.os.BatteryManager
 import android.content.ComponentName
 import android.content.SharedPreferences
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.media.MediaMetadata
 import android.media.session.MediaController
@@ -169,6 +170,7 @@ class CapsuleListener : NotificationListenerService() {
         val line = if (on("bar")) line(percent, false) else "$percent%"
         show(sbn.key, base(title).setShortCriticalText(line)
             .setSmallIcon(statusIcon(sbn))
+            .setLargeIcon(colorIcon(sbn.packageName))
             .setContentText("$percent%")
             .setContentIntent(sbn.notification.contentIntent)
             .setStyle(NotificationCompat.ProgressStyle()
@@ -193,6 +195,7 @@ class CapsuleListener : NotificationListenerService() {
             .filter { it.packageName == player.packageName }
             .maxByOrNull { if (it.notification.category == Notification.CATEGORY_TRANSPORT) 1 else 0 }
         builder.setSmallIcon(statusIcon(mediaNotification))
+            .setLargeIcon(colorIcon(player.packageName))
 
         if (duration > 0) {
             val percent = (position * 100 / duration).toInt().coerceIn(0, 100)
@@ -301,6 +304,11 @@ class CapsuleListener : NotificationListenerService() {
         val filled = percent * length / 100
         return "\u200E" + "━".repeat(filled) + (if (dot) "●" else "") + "─".repeat(length - filled)
     }
+
+    // Large icons keep their own colors; the system never tints them
+    private fun colorIcon(pkg: String): Bitmap? = if (!on("icon")) null else runCatching {
+        packageManager.getApplicationIcon(pkg).toBitmap(128, 128)
+    }.getOrNull()
 
     private val colors = HashMap<String, Int>()
 
