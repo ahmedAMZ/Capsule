@@ -16,7 +16,7 @@
     <string name="s_on">On</string>
     <string name="s_off">Off</string>
     <string name="s_welcome">Welcome to Capsul</string>
-    <string name="s_need">The capsule needs 3 permissions</string>
+    <string name="s_need">The capsule needs 4 permissions</string>
     <string name="s_notifications">Notifications</string>
     <string name="s_notifications_why">To show the capsule</string>
     <string name="s_reading">Notification access</string>
@@ -81,4 +81,6 @@
     <string name="s_today">Today\'s times</string>
     <string name="s_auto_off">Auto off</string>
     <string name="s_auto_off_in">Off after %dm</string>
+    <string name="s_location">Location</string>
+    <string name="s_location_why">To calculate prayer times. Approximate location is enough</string>
 </resources>

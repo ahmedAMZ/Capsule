@@ -16,7 +16,7 @@
     <string name="s_on">تشغيل</string>
     <string name="s_off">إيقاف</string>
     <string name="s_welcome">أهلاً في Capsul</string>
-    <string name="s_need">محتاجين 3 أذونات عشان الكبسولة تشتغل</string>
+    <string name="s_need">محتاجين 4 أذونات عشان الكبسولة تشتغل</string>
     <string name="s_notifications">الإشعارات</string>
     <string name="s_notifications_why">لعرض الكبسولة</string>
     <string name="s_reading">قراءة الإشعارات</string>
@@ -81,4 +81,6 @@
     <string name="s_today">مواعيد اليوم</string>
     <string name="s_auto_off">إطفاء تلقائي</string>
     <string name="s_auto_off_in">إطفاء بعد %dد</string>
+    <string name="s_location">الموقع</string>
+    <string name="s_location_why">لحساب مواقيت الصلاة، ويكفي الموقع التقريبي</string>
 </resources>

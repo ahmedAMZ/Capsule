@@ -29,7 +29,9 @@ fun Context.dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 fun Context.hasNotifications() = NotificationManagerCompat.from(this).areNotificationsEnabled()
 fun Context.hasListener() = packageName in NotificationManagerCompat.getEnabledListenerPackages(this)
 fun Context.hasLiveUpdates() = NotificationManagerCompat.from(this).canPostPromotedNotifications()
-fun Context.allGranted() = hasNotifications() && hasListener() && hasLiveUpdates()
+fun Context.hasLocation() = checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) ==
+    android.content.pm.PackageManager.PERMISSION_GRANTED
+fun Context.allGranted() = hasNotifications() && hasListener() && hasLiveUpdates() && hasLocation()
 
 /** A scrolling column that stays clear of the system bars. */
 fun Activity.screen(): LinearLayout {

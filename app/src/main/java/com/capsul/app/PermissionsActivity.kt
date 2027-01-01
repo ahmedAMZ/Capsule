@@ -2,6 +2,7 @@ package com.capsul.app
 
 import android.Manifest
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import androidx.appcompat.app.AppCompatActivity
@@ -14,6 +15,11 @@ class PermissionsActivity : AppCompatActivity() {
 
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(code, permissions, results)
+        // Refused for good: Android shows no dialog anymore, so open the app's page
+        if (code == 2 && results.isNotEmpty() && !hasLocation() &&
+            !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_COARSE_LOCATION)
+        ) startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.parse("package:$packageName")))
         render()
     }
 
@@ -38,6 +44,11 @@ class PermissionsActivity : AppCompatActivity() {
         }
         step(R.drawable.ic_live, "Live Updates", getString(R.string.s_live_why), hasLiveUpdates()) {
             startActivity(appSettings("android.settings.APP_NOTIFICATION_PROMOTION_SETTINGS"))
+        }
+
+        step(R.drawable.ic_location, getString(R.string.s_location), getString(R.string.s_location_why),
+            hasLocation()) {
+            requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), 2)
         }
 
         column.label("", 8f)
