@@ -19,8 +19,8 @@ class SettingsActivity : AppCompatActivity() {
         val column = screen()
         header(column, 1)
         section(column, R.string.s_look, Accent.PRIMARY) {
-            option("bar", R.drawable.ic_bar, R.string.s_bar, "━━┃───  ↔  45%")
-            option("icon", R.drawable.ic_apps, R.string.s_icon, "━┃────")
+            option("bar", R.drawable.ic_bar, R.string.s_bar, "▆▆┃▂▂▂  ↔  45%")
+            option("icon", R.drawable.ic_apps, R.string.s_icon, "▆┃▂▂▂▂")
         }
         section(column, R.string.s_apps, Accent.SECONDARY) {
             link(R.drawable.ic_block, R.string.s_excluded) { pickExcluded() }

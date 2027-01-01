@@ -57,4 +57,14 @@
     <string name="s_cat_downloads">التحميلات</string>
     <string name="s_cat_time">الوقت والتذكيرات</string>
     <string name="s_cat_device">الجهاز</string>
+    <string name="s_prayer">العد التنازلي للصلاة</string>
+    <string name="s_prayer_title">صلاة %s</string>
+    <string name="s_no_location">شغّل الموقع لحساب مواعيد الصلاة</string>
+    <string name="s_fajr">الفجر</string>
+    <string name="s_dhuhr">الظهر</string>
+    <string name="s_asr">العصر</string>
+    <string name="s_maghrib">المغرب</string>
+    <string name="s_isha">العشاء</string>
+    <string name="s_pause">إيقاف مؤقت</string>
+    <string name="s_resume">تشغيل</string>
 </resources>

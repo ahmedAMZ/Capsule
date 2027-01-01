@@ -1,5 +1,6 @@
 package com.capsul.app
 
+import android.app.AlarmManager
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -53,6 +54,10 @@ class CapsuleListener : NotificationListenerService() {
         schedule()
     }
     private var torchId: String? = null
+    private var prayerAlarm = 0L
+    // The last app that played, and when it was paused
+    private var lastPlayer: String? = null
+    private var pausedAt = 0L
     private var screenSince = SystemClock.elapsedRealtime()
     private var screenOffAt = 0L
     private var screenHidden = false
@@ -94,6 +99,10 @@ class CapsuleListener : NotificationListenerService() {
                     screenHidden = false
                     breakDone = 0
                 }
+                "playPause" -> lastController()?.let {
+                    if (it.playbackState?.state == PlaybackState.STATE_PLAYING) it.transportControls.pause()
+                    else it.transportControls.play()
+                }
                 "breakOk" -> breakDone = screenMinutes() / 30
                 "drank" -> nextWater(1)
                 "waterLater" -> nextWater(2)
@@ -116,7 +125,8 @@ class CapsuleListener : NotificationListenerService() {
         val filter = IntentFilter(Intent.ACTION_POWER_CONNECTED)
         listOf(Intent.ACTION_POWER_DISCONNECTED, "torchOff", "sleep",
             Intent.ACTION_BATTERY_CHANGED,
-            Intent.ACTION_SCREEN_ON, Intent.ACTION_SCREEN_OFF, "breakOk", "drank", "waterLater")
+            Intent.ACTION_SCREEN_ON, Intent.ACTION_SCREEN_OFF, "breakOk", "drank", "waterLater",
+            "playPause", "prayer", Intent.ACTION_TIME_TICK, Intent.ACTION_TIMEZONE_CHANGED)
             .forEach(filter::addAction)
         registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
         camera.registerTorchCallback(torch, handler)
@@ -165,7 +175,7 @@ class CapsuleListener : NotificationListenerService() {
         val excluded = prefs.getStringSet("excluded", emptySet()).orEmpty()
         val controllers = sessions.getActiveSessions(component)
             .filter { on("media") && it.packageName !in excluded }
-        val player = controllers.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+        val player = currentPlayer(controllers)
 
         val downloads = activeNotifications.orEmpty().filter {
             val extras = it.notification.extras
@@ -187,6 +197,7 @@ class CapsuleListener : NotificationListenerService() {
         // The break reminder stays for one minute every half hour
         val breakDue = awake && on("screen") && minutes >= 30 && minutes % 30 == 0L && minutes / 30 != breakDone
         val waterDue = awake && waterDue()
+        val prayer = prayerSoon()
         when {
             hot && !heatDone && on("heat") -> showHeat()
             waterDue -> showWater()
@@ -194,6 +205,8 @@ class CapsuleListener : NotificationListenerService() {
             timer != null -> showTimer(timer.first, timer.second)
             done != null -> showFinished(done)
             download != null -> showDownload(download)
+            prayer != null && "prayer:${prayer.second}" != dismissedKey ->
+                showPrayer(prayer.first, prayer.second)
             player != null -> showMedia(player)
             torchId != null && on("torch") -> show("torch", base(getString(R.string.s_torch_on))
                 .setSmallIcon(R.drawable.ic_torch)
@@ -211,6 +224,53 @@ class CapsuleListener : NotificationListenerService() {
         }
         handler.postDelayed(tick, 1000)
     }
+
+    // The next prayer once it is 30 minutes away; before that, sets a wake-up for it
+    private fun prayerSoon(): Pair<Int, Long>? {
+        if (!prefs.getBoolean("prayer", false) || !prefs.contains("lat")) return null
+        val now = System.currentTimeMillis()
+        val next = Prayer.next(now, prefs.getFloat("lat", 0f).toDouble(),
+            prefs.getFloat("lon", 0f).toDouble()) ?: return null
+        val start = next.second - 30 * 60_000L
+        if (now >= start) return next
+        if (prayerAlarm != start) {
+            prayerAlarm = start
+            getSystemService(AlarmManager::class.java)
+                .setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, start, action("prayer"))
+        }
+        return null
+    }
+
+    // The system draws the countdown itself, so it stays correct while the phone sleeps
+    private fun showPrayer(name: Int, at: Long) {
+        val title = getString(R.string.s_prayer_title, getString(name))
+        show("prayer:$at", base(title)
+            .setSmallIcon(R.drawable.ic_prayer)
+            .setWhen(at)
+            .setShowWhen(true)
+            .setUsesChronometer(true)
+            .setChronometerCountDown(true)
+            .setTimeoutAfter(at - System.currentTimeMillis()))
+    }
+
+    // Whatever is playing; a paused one stays for a minute so it can be resumed
+    private fun currentPlayer(controllers: List<MediaController>): MediaController? {
+        val playing = controllers.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+        if (playing != null) {
+            lastPlayer = playing.packageName
+            pausedAt = 0
+            return playing
+        }
+        val paused = controllers.firstOrNull {
+            it.packageName == lastPlayer && it.playbackState?.state == PlaybackState.STATE_PAUSED
+        } ?: return null
+        val now = SystemClock.elapsedRealtime()
+        if (pausedAt == 0L) pausedAt = now
+        return paused.takeIf { now - pausedAt < 60_000 }
+    }
+
+    private fun lastController() = sessions.getActiveSessions(component)
+        .firstOrNull { it.packageName == lastPlayer }
 
     private fun setSleep(minutes: Int) {
         handler.removeCallbacks(sleep)
@@ -366,7 +426,10 @@ class CapsuleListener : NotificationListenerService() {
             // Live streams have no length, so show the elapsed time
             builder.setShortCriticalText(time).setContentText(time)
         }
-        if (on("sleep")) {
+        val playing = state.state == PlaybackState.STATE_PLAYING
+        if (!playing) builder.setSmallIcon(R.drawable.ic_pause).setShortCriticalText(time)
+        builder.addAction(0, getString(if (playing) R.string.s_pause else R.string.s_resume), action("playPause"))
+        if (playing && on("sleep")) {
             val left = (sleepAt - SystemClock.elapsedRealtime() + 59_999) / 60_000
             val label = if (sleepMinutes == 0) getString(R.string.s_sleep)
                 else getString(R.string.s_sleep_left, left.toInt())
@@ -462,11 +525,11 @@ class CapsuleListener : NotificationListenerService() {
 
     private fun on(key: String) = prefs.getBoolean(key, true)
 
-    // Thick for the finished part, an upright handle, thin for the rest.
+    // Tall blocks for the finished part, an upright handle, low ones for the rest.
     // The left-to-right mark keeps the direction in Arabic.
     private fun line(percent: Int): String {
         val filled = percent.coerceIn(0, 100) * 5 / 100
-        return "\u200E" + "━".repeat(filled) + "┃" + "─".repeat(5 - filled)
+        return "\u200E" + "▆".repeat(filled) + "┃" + "▂".repeat(5 - filled)
     }
 
     // Large icons keep their own colors; the system never tints them

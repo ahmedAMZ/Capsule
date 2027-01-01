@@ -146,7 +146,7 @@ private fun LinearLayout.row(icon: Int, title: String, sample: String?, end: Vie
 }
 
 // A switch row; tapping anywhere on it flips the switch
-fun LinearLayout.option(key: String, icon: Int, title: Int, sample: String?) {
+fun LinearLayout.option(key: String, icon: Int, title: Int, sample: String?, default: Boolean = true): MaterialSwitch {
     val prefs = context.getSharedPreferences("capsul", Context.MODE_PRIVATE)
     val toggle = MaterialSwitch(context).apply {
         contentDescription = context.getString(title)
@@ -157,10 +157,11 @@ fun LinearLayout.option(key: String, icon: Int, title: Int, sample: String?) {
             addState(intArrayOf(),
                 AppCompatResources.getDrawable(context, com.capsul.app.R.drawable.ic_close))
         }
-        isChecked = prefs.getBoolean(key, true)
+        isChecked = prefs.getBoolean(key, default)
         setOnCheckedChangeListener { _, value -> prefs.edit().putBoolean(key, value).apply() }
     }
     row(icon, context.getString(title), sample, toggle).setOnClickListener { toggle.toggle() }
+    return toggle
 }
 
 // A row that opens something
