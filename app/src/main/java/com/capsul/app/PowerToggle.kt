@@ -28,10 +28,10 @@ class PowerToggle(context: Context) : MaterialButton(context) {
         insetTop = 0
         insetBottom = 0
         render()
-        setOnClickListener { toggle() }
+        setOnClickListener { switchPower() }
     }
 
-    private fun toggle() {
+    private fun switchPower() {
         on = !on
         prefs.edit().putBoolean("enabled", on).apply()
 
