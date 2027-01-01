@@ -53,4 +53,8 @@
     <string name="s_drank">Done</string>
     <string name="s_later">In 2 hours</string>
     <string name="s_finished">Download complete</string>
+    <string name="s_cat_media">Media</string>
+    <string name="s_cat_downloads">Downloads</string>
+    <string name="s_cat_time">Time and reminders</string>
+    <string name="s_cat_device">Device</string>
 </resources>

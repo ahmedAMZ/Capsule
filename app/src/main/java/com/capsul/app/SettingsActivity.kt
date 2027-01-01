@@ -19,23 +19,23 @@ class SettingsActivity : AppCompatActivity() {
         val column = screen()
         header(column, 1)
         section(column, R.string.s_look) {
-            option("bar", R.string.s_bar, "━━┃───  ↔  45%")
-            option("icon", R.string.s_icon, "▶ ━┃────")
+            option("bar", "📊", R.string.s_bar, "━━┃───  ↔  45%")
+            option("icon", "🖼️", R.string.s_icon, "▶ ━┃────")
         }
         section(column, R.string.s_apps) {
-            button(getString(R.string.s_excluded)) { pickExcluded() }
+            link("🚫", R.string.s_excluded) { pickExcluded() }
         }
         section(column, R.string.s_general) {
-            button(getString(R.string.s_language)) {
+            link("🌐", R.string.s_language) {
                 startActivity(Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.parse("package:$packageName")))
             }
-            button(getString(R.string.s_permissions)) {
+            link("🔑", R.string.s_permissions) {
                 startActivity(Intent(this@SettingsActivity, PermissionsActivity::class.java))
             }
         }
         section(column, R.string.s_updates) {
             label("Capsul ${BuildConfig.VERSION_NAME}", 16f)
-            button(getString(R.string.s_update)) { checkUpdate() }
+            link("🔄", R.string.s_update) { checkUpdate() }
         }
     }
 

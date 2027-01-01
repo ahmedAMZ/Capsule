@@ -53,4 +53,8 @@
     <string name="s_drank">شربت</string>
     <string name="s_later">بعد ساعتين</string>
     <string name="s_finished">اكتمل التحميل</string>
+    <string name="s_cat_media">الميديا</string>
+    <string name="s_cat_downloads">التحميلات</string>
+    <string name="s_cat_time">الوقت والتذكيرات</string>
+    <string name="s_cat_device">الجهاز</string>
 </resources>

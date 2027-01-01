@@ -23,9 +23,7 @@ class PermissionsActivity : AppCompatActivity() {
         column.label(getString(R.string.s_need), 16f)
 
         fun step(title: String, why: String, granted: Boolean, grant: () -> Unit) {
-            column.label(title, 20f)
-            column.label(why, 14f)
-            column.button(getString(if (granted) R.string.s_done else R.string.s_allow), grant).isEnabled = !granted
+            column.step(title, why, getString(if (granted) R.string.s_done else R.string.s_allow), granted, grant)
         }
 
         step(getString(R.string.s_notifications), getString(R.string.s_notifications_why), hasNotifications()) {
