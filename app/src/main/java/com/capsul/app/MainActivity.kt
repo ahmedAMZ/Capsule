@@ -1,51 +1,83 @@
 package com.capsul.app
 
 import android.Manifest
-import android.app.Activity
 import android.content.Intent
-import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
-import android.widget.Button
+import android.view.WindowInsets
 import android.widget.LinearLayout
 import android.widget.Toast
-import androidx.core.app.NotificationManagerCompat
+import androidx.appcompat.app.AppCompatActivity
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.textview.MaterialTextView
+import org.json.JSONObject
+import java.net.URL
+import kotlin.concurrent.thread
 
-class MainActivity : Activity() {
+class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val start = Button(this).apply {
-            text = "شغّل الكبسولة"
-            setOnClickListener { startCapsule() }
+        val pad = (24 * resources.displayMetrics.density).toInt()
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad, pad, pad)
         }
-        setContentView(LinearLayout(this).apply {
-            gravity = Gravity.CENTER
-            addView(start)
-        })
-        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        // Android 16 draws under the system bars, so keep the header below them
+        root.setOnApplyWindowInsetsListener { view, insets ->
+            val bars = insets.getInsets(WindowInsets.Type.systemBars())
+            view.setPadding(pad, bars.top + pad, pad, bars.bottom + pad)
+            insets
         }
-    }
+        val header = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, pad)
+        }
+        header.addView(MaterialTextView(this).apply {
+            text = "Capsul"
+            textSize = 32f
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        header.addView(PowerToggle(this), LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, (64 * resources.displayMetrics.density).toInt()))
+        root.addView(header)
 
-    private fun startCapsule() {
-        val manager = NotificationManagerCompat.from(this)
-        if (!manager.areNotificationsEnabled()) {
-            toast("فعّل الإشعارات الأول")
-            startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
-            return
+        fun button(label: String, action: () -> Unit) = root.addView(MaterialButton(this).apply {
+            text = label
+            setOnClickListener { action() }
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT))
+
+        button("السماح بقراءة الإشعارات") {
+            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
-        if (!manager.canPostPromotedNotifications()) {
-            toast("فعّل Live Updates للتطبيق")
+        button("تفعيل Live Updates") {
             startActivity(Intent("android.settings.APP_NOTIFICATION_PROMOTION_SETTINGS")
                 .putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
-            return
         }
-        startForegroundService(Intent(this, CapsuleService::class.java))
-        toast("ارجع للشاشة الرئيسية وشوف شريط الإشعارات")
+        button("البحث عن تحديث") { checkUpdate() }
+        setContentView(root)
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
     }
 
-    private fun toast(message: String) =
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    private fun checkUpdate() {
+        thread {
+            val result = runCatching {
+                val release = JSONObject(URL(
+                    "https://api.github.com/repos/${BuildConfig.REPO}/releases/latest").readText())
+                val latest = release.getString("tag_name").removePrefix("v").toInt()
+                if (latest <= BuildConfig.VERSION_CODE) null
+                else release.getJSONArray("assets").getJSONObject(0).getString("browser_download_url")
+            }
+            runOnUiThread {
+                result.onFailure { toast("تعذر البحث عن تحديث") }
+                result.onSuccess { url ->
+                    if (url == null) toast("أنت على أحدث إصدار")
+                    else startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                }
+            }
+        }
+    }
+
+    private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
 }
