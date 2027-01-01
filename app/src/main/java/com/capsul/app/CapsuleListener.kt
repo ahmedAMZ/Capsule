@@ -3,6 +3,7 @@ package com.capsul.app
 import android.app.Notification
 import android.content.ComponentName
 import android.content.SharedPreferences
+import android.graphics.Color
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
@@ -16,6 +17,7 @@ import android.text.format.DateUtils
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.graphics.drawable.toBitmap
 
 class CapsuleListener : NotificationListenerService() {
     private val handler = Handler(Looper.getMainLooper())
@@ -111,11 +113,53 @@ class CapsuleListener : NotificationListenerService() {
         val state = player.playbackState ?: return
         val passed = SystemClock.elapsedRealtime() - state.lastPositionUpdateTime
         val position = (state.position + (passed * state.playbackSpeed).toLong()).coerceAtLeast(0)
-        val time = DateUtils.formatElapsedTime(position / 1000)
+        val duration = player.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
         val title = player.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: "تشغيل"
-        show(player.packageName, base(title).setShortCriticalText(time)
-            .setContentText(time)
-            .setContentIntent(player.sessionActivity))
+        val color = appColor(player.packageName)
+        val time = DateUtils.formatElapsedTime(position / 1000)
+        val builder = base(title)
+            .setColor(color)
+            .setContentIntent(player.sessionActivity)
+
+        if (duration > 0) {
+            val percent = (position * 100 / duration).toInt().coerceIn(0, 100)
+            val filled = percent * 5 / 100
+            builder.setShortCriticalText("━".repeat(filled) + "●" + "─".repeat(5 - filled))
+                .setContentText("$time / ${DateUtils.formatElapsedTime(duration / 1000)}")
+                .setStyle(NotificationCompat.ProgressStyle()
+                    .addProgressSegment(NotificationCompat.ProgressStyle.Segment(100).setColor(color))
+                    .setProgress(percent))
+        } else {
+            // Live streams have no length, so show the elapsed time
+            builder.setShortCriticalText(time).setContentText(time)
+        }
+        show(player.packageName, builder)
+    }
+
+    private val colors = HashMap<String, Int>()
+
+    // Average of the colorful pixels in the app icon
+    private fun appColor(pkg: String): Int = colors.getOrPut(pkg) {
+        runCatching {
+            val bitmap = packageManager.getApplicationIcon(pkg).toBitmap(48, 48)
+            val hsv = FloatArray(3)
+            var red = 0L
+            var green = 0L
+            var blue = 0L
+            var count = 0
+            for (x in 0 until 48) for (y in 0 until 48) {
+                val pixel = bitmap.getPixel(x, y)
+                Color.colorToHSV(pixel, hsv)
+                if (Color.alpha(pixel) > 200 && hsv[1] > 0.4f && hsv[2] > 0.3f) {
+                    red += Color.red(pixel)
+                    green += Color.green(pixel)
+                    blue += Color.blue(pixel)
+                    count++
+                }
+            }
+            if (count == 0) Color.GRAY
+            else Color.rgb((red / count).toInt(), (green / count).toInt(), (blue / count).toInt())
+        }.getOrDefault(Color.GRAY)
     }
 
     private fun base(title: CharSequence) =
