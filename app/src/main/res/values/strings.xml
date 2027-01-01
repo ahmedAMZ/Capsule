@@ -79,8 +79,6 @@
     <string name="s_today">Today\'s times</string>
     <string name="s_location">Location</string>
     <string name="s_location_why">To calculate prayer times. Approximate location is enough</string>
-    <string name="s_no_timer">No timer</string>
-    <string name="s_no_timer">No timer</string>
     <string name="s_auto_off">Auto off</string>
     <string name="s_sleep_for">Sleep %dm</string>
 </resources>

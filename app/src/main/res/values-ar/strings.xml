@@ -79,8 +79,6 @@
     <string name="s_today">مواعيد اليوم</string>
     <string name="s_location">الموقع</string>
     <string name="s_location_why">لحساب مواقيت الصلاة، ويكفي الموقع التقريبي</string>
-    <string name="s_no_timer">بدون مؤقت</string>
-    <string name="s_no_timer">من غير مؤقت</string>
     <string name="s_auto_off">إطفاء تلقائي</string>
     <string name="s_sleep_for">نوم %dد</string>
 </resources>
