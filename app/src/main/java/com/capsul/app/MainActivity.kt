@@ -2,8 +2,6 @@ package com.capsul.app
 
 import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.location.LocationManager
 import android.widget.Toast
 import com.google.android.material.materialswitch.MaterialSwitch
 import android.os.Bundle
@@ -41,7 +39,7 @@ class MainActivity : AppCompatActivity() {
                 setOnCheckedChangeListener { _, on ->
                     prefs.edit().putBoolean("prayer", on).apply()
                     if (!on) return@setOnCheckedChangeListener
-                    if (canLocate()) locate()
+                    if (hasLocation()) findPlace()
                     else requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), 2)
                 }
             }
@@ -56,26 +54,16 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         // Follows the user when they travel
-        if (prefs.getBoolean("prayer", false) && canLocate()) locate()
+        if (hasLocation()) findPlace()
     }
 
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(code, permissions, results)
         if (code != 2) return
-        if (canLocate()) locate() else noLocation()
+        if (hasLocation()) findPlace() else noLocation()
     }
 
-    private fun canLocate() = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ==
-        PackageManager.PERMISSION_GRANTED
-
-    private fun locate() {
-        getSystemService(LocationManager::class.java)
-            .getCurrentLocation(LocationManager.FUSED_PROVIDER, null, mainExecutor) { place ->
-                if (place != null) prefs.edit().putFloat("lat", place.latitude.toFloat())
-                    .putFloat("lon", place.longitude.toFloat()).apply()
-                else if (!prefs.contains("lat")) noLocation()
-            }
-    }
+    private fun findPlace() = locate { found -> if (!found && prefs.getBoolean("prayer", false)) noLocation() }
 
     // Without a place there are no times, so the switch goes back off
     private fun noLocation() {

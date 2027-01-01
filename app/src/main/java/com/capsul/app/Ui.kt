@@ -3,6 +3,7 @@ package com.capsul.app
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.location.LocationManager
 import android.view.Gravity
 import com.google.android.material.tabs.TabLayout
 import android.graphics.drawable.GradientDrawable
@@ -227,4 +228,19 @@ fun Activity.header(column: LinearLayout, selected: Int) {
         override fun onTabReselected(tab: TabLayout.Tab) {}
     })
     column.addView(tabs)
+}
+
+/** Saves where the phone is for the prayer times, then says whether a place is known. */
+fun Context.locate(done: (Boolean) -> Unit) {
+    val prefs = getSharedPreferences("capsul", Context.MODE_PRIVATE)
+    if (!hasLocation()) return done(false)
+    val manager = getSystemService(LocationManager::class.java)
+    manager.getCurrentLocation(LocationManager.FUSED_PROVIDER, null, mainExecutor) { current ->
+        // With no fresh fix, the last place any provider saw is close enough
+        val place = current ?: manager.getProviders(true)
+            .firstNotNullOfOrNull { manager.getLastKnownLocation(it) }
+        if (place != null) prefs.edit().putFloat("lat", place.latitude.toFloat())
+            .putFloat("lon", place.longitude.toFloat()).apply()
+        done(prefs.contains("lat"))
+    }
 }

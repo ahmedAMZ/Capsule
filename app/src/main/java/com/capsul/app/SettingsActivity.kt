@@ -92,8 +92,17 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
-    private fun showToday() {
-        if (!prefs.contains("lat")) return toast(getString(R.string.s_no_location))
+    private fun showToday(): Unit {
+        // No place saved yet: find it first, then show the times
+        if (!prefs.contains("lat")) return locate { found ->
+            if (isDestroyed) return@locate
+            if (found) showToday()
+            else {
+                toast(getString(R.string.s_no_location))
+                if (hasLocation()) startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                else startActivity(Intent(this, PermissionsActivity::class.java))
+            }
+        }
         val clock = DateFormat.getTimeFormat(this)
         val times = Prayer.day(LocalDate.now().toEpochDay(), prefs)
             .joinToString("\n") { "${getString(it.first)}:  ${clock.format(Date(it.second))}" }
