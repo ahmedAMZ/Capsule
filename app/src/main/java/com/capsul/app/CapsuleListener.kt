@@ -236,6 +236,7 @@ class CapsuleListener : NotificationListenerService() {
     private fun showHeat() {
         val degrees = "${temperature()}°C"
         show("heat", base(getString(R.string.s_hot))
+            .setSmallIcon(R.drawable.ic_heat)
             .setShortCriticalText(degrees)
             .setContentText(degrees))
     }
@@ -245,12 +246,14 @@ class CapsuleListener : NotificationListenerService() {
     private fun showScreen(minutes: Long) {
         val time = getString(R.string.s_minutes, minutes)
         show("screen", base(getString(R.string.s_screen))
+            .setSmallIcon(R.drawable.ic_screen)
             .setShortCriticalText(time)
             .setContentText(time))
     }
 
     private fun showBreak(minutes: Long) {
         show("break", base(getString(R.string.s_break))
+            .setSmallIcon(R.drawable.ic_break)
             .setShortCriticalText(getString(R.string.s_minutes, minutes))
             .setContentText(getString(R.string.s_break))
             .addAction(0, getString(R.string.s_ok), action("breakOk")))
@@ -270,7 +273,8 @@ class CapsuleListener : NotificationListenerService() {
 
     private fun showWater() {
         show("water", base(getString(R.string.s_drink))
-            .setShortCriticalText("💧")
+            .setSmallIcon(R.drawable.ic_water)
+            .setShowWhen(false)
             .setContentText(getString(R.string.s_drink))
             .addAction(0, getString(R.string.s_drank), action("drank"))
             .addAction(0, getString(R.string.s_later), action("waterLater")))
@@ -303,9 +307,9 @@ class CapsuleListener : NotificationListenerService() {
     private fun showFinished(sbn: StatusBarNotification) {
         show("done:${sbn.key}", base(sbn.notification.extras.getCharSequence(Notification.EXTRA_TITLE)
                 ?: getString(R.string.s_finished))
-            .setShortCriticalText("✓")
             .setContentText(getString(R.string.s_finished))
-            .setSmallIcon(statusIcon(sbn))
+            .setSmallIcon(R.drawable.ic_download_done)
+            .setShowWhen(false)
             .setLargeIcon(colorIcon(sbn.packageName))
             .setContentIntent(sbn.notification.contentIntent ?: openApp(sbn.packageName)))
     }
@@ -413,6 +417,7 @@ class CapsuleListener : NotificationListenerService() {
             append(" • " + getString(R.string.s_actual, now))
         }
         show("charging", base(getString(R.string.s_charging_now))
+            .setSmallIcon(R.drawable.ic_charging)
             .setShortCriticalText("$time ${watts}W")
             .setContentText(details))
     }

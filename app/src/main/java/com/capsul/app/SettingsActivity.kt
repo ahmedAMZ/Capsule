@@ -18,24 +18,24 @@ class SettingsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         val column = screen()
         header(column, 1)
-        section(column, R.string.s_look) {
-            option("bar", "📊", R.string.s_bar, "━━┃───  ↔  45%")
-            option("icon", "🖼️", R.string.s_icon, "▶ ━┃────")
+        section(column, R.string.s_look, Accent.PRIMARY) {
+            option("bar", R.drawable.ic_bar, R.string.s_bar, "━━┃───  ↔  45%")
+            option("icon", R.drawable.ic_apps, R.string.s_icon, "━┃────")
         }
-        section(column, R.string.s_apps) {
-            link("🚫", R.string.s_excluded) { pickExcluded() }
+        section(column, R.string.s_apps, Accent.SECONDARY) {
+            link(R.drawable.ic_block, R.string.s_excluded) { pickExcluded() }
         }
-        section(column, R.string.s_general) {
-            link("🌐", R.string.s_language) {
+        section(column, R.string.s_general, Accent.TERTIARY) {
+            link(R.drawable.ic_language, R.string.s_language) {
                 startActivity(Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.parse("package:$packageName")))
             }
-            link("🔑", R.string.s_permissions) {
+            link(R.drawable.ic_key, R.string.s_permissions) {
                 startActivity(Intent(this@SettingsActivity, PermissionsActivity::class.java))
             }
         }
-        section(column, R.string.s_updates) {
-            label("Capsul ${BuildConfig.VERSION_NAME}", 16f)
-            link("🔄", R.string.s_update) { checkUpdate() }
+        section(column, R.string.s_updates, Accent.PRIMARY) {
+            info(R.drawable.ic_info, "Capsul ${BuildConfig.VERSION_NAME}")
+            link(R.drawable.ic_update, R.string.s_update) { checkUpdate() }
         }
     }
 

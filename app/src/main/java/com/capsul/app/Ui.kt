@@ -6,6 +6,11 @@ import android.content.Intent
 import android.view.Gravity
 import com.google.android.material.tabs.TabLayout
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.graphics.drawable.StateListDrawable
+import android.content.res.ColorStateList
+import android.widget.ImageView
+import androidx.appcompat.content.res.AppCompatResources
 import android.view.View
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.materialswitch.MaterialSwitch
@@ -30,6 +35,7 @@ fun Context.allGranted() = hasNotifications() && hasListener() && hasLiveUpdates
 fun Activity.screen(): LinearLayout {
     val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     val scroll = ScrollView(this).apply { addView(column) }
+    scroll.setBackgroundColor(MaterialColors.getColor(scroll, R.attr.colorSurfaceContainer))
     scroll.setOnApplyWindowInsetsListener { _, insets ->
         val bars = insets.getInsets(WindowInsets.Type.systemBars())
         column.setPadding(dp(20), bars.top + dp(16), dp(20), bars.bottom + dp(16))
@@ -55,48 +61,72 @@ fun LinearLayout.button(value: String, action: () -> Unit) = MaterialButton(cont
 
 private fun View.tone(attr: Int) = MaterialColors.getColor(this, attr)
 
-private fun LinearLayout.card(rows: LinearLayout.() -> Unit) {
-    val content = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(context.dp(16), context.dp(6), context.dp(16), context.dp(6))
-        rows()
+// A Material Symbol in a round tonal badge, as in Android 16 Settings
+private fun View.badge(icon: Int, container: Int, content: Int) = ImageView(context).apply {
+    setImageResource(icon)
+    imageTintList = ColorStateList.valueOf(this@badge.tone(content))
+    scaleType = ImageView.ScaleType.CENTER_INSIDE
+    setPadding(context.dp(8), context.dp(8), context.dp(8), context.dp(8))
+    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    background = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        setColor(this@badge.tone(container))
     }
-    addView(MaterialCardView(context).apply {
-        radius = context.dp(28).toFloat()
-        strokeWidth = 0
-        setCardBackgroundColor(tone(R.attr.colorSurfaceContainer))
-        addView(content)
-    }, LinearLayout.LayoutParams(-1, -2))
 }
 
-fun Activity.section(column: LinearLayout, title: Int, rows: LinearLayout.() -> Unit) {
-    column.label(getString(title), 15f).apply {
+/** The color pair of a section's badges. */
+enum class Accent(val container: Int, val content: Int) {
+    PRIMARY(R.attr.colorPrimaryContainer, R.attr.colorOnPrimaryContainer),
+    SECONDARY(R.attr.colorSecondaryContainer, R.attr.colorOnSecondaryContainer),
+    TERTIARY(R.attr.colorTertiaryContainer, R.attr.colorOnTertiaryContainer)
+}
+
+// Android 16 groups: one surface per row, large corners outside, small ones inside
+private fun LinearLayout.segment() {
+    val big = context.dp(24).toFloat()
+    val small = context.dp(4).toFloat()
+    for (i in 0 until childCount) {
+        val row = getChildAt(i)
+        val top = if (i == 0) big else small
+        val bottom = if (i == childCount - 1) big else small
+        val shape = GradientDrawable().apply {
+            setColor(tone(R.attr.colorSurfaceBright))
+            cornerRadii = floatArrayOf(top, top, top, top, bottom, bottom, bottom, bottom)
+        }
+        row.background = RippleDrawable(
+            ColorStateList.valueOf(tone(androidx.appcompat.R.attr.colorControlHighlight)), shape, null)
+        if (i > 0) (row.layoutParams as LinearLayout.LayoutParams).topMargin = context.dp(2)
+    }
+}
+
+fun Activity.section(column: LinearLayout, title: Int, accent: Accent, rows: LinearLayout.() -> Unit) {
+    column.label(getString(title), 14f).apply {
         setTextColor(tone(androidx.appcompat.R.attr.colorPrimary))
         typeface = Typeface.DEFAULT_BOLD
         setPadding(dp(8), dp(20), dp(8), dp(8))
     }
-    column.card(rows)
+    val group = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        tag = accent
+        rows()
+        segment()
+    }
+    column.addView(group, LinearLayout.LayoutParams(-1, -2))
 }
 
-// One line of a card: a capsule-shaped badge, the text, then whatever ends the row
-private fun LinearLayout.row(icon: String, title: String, sample: String?, end: View): LinearLayout {
+// One line of a group: the badge, the text, then whatever ends the row
+private fun LinearLayout.row(icon: Int, title: String, sample: String?, end: View?): LinearLayout {
+    val accent = tag as Accent
     val row = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
-        minimumHeight = context.dp(68)
+        minimumHeight = context.dp(72)
+        setPadding(context.dp(16), 0, context.dp(16), 0)
     }
-    row.addView(MaterialTextView(context).apply {
-        text = icon
-        textSize = 16f
-        gravity = Gravity.CENTER
-        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        background = GradientDrawable().apply {
-            setColor(tone(R.attr.colorSecondaryContainer))
-            cornerRadius = context.dp(18).toFloat()
-        }
-    }, LinearLayout.LayoutParams(context.dp(48), context.dp(36)))
+    row.addView(badge(icon, accent.container, accent.content),
+        LinearLayout.LayoutParams(context.dp(40), context.dp(40)))
     val words = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(context.dp(14), context.dp(8), context.dp(12), context.dp(8))
+        setPadding(context.dp(16), context.dp(10), context.dp(12), context.dp(10))
     }
     words.addView(MaterialTextView(context).apply {
         text = title
@@ -110,16 +140,23 @@ private fun LinearLayout.row(icon: String, title: String, sample: String?, end: 
         setTextColor(tone(R.attr.colorOnSurfaceVariant))
     })
     row.addView(words, LinearLayout.LayoutParams(0, -2, 1f))
-    row.addView(end)
+    if (end != null) row.addView(end)
     addView(row, LinearLayout.LayoutParams(-1, -2))
     return row
 }
 
 // A switch row; tapping anywhere on it flips the switch
-fun LinearLayout.option(key: String, icon: String, title: Int, sample: String) {
+fun LinearLayout.option(key: String, icon: Int, title: Int, sample: String?) {
     val prefs = context.getSharedPreferences("capsul", Context.MODE_PRIVATE)
     val toggle = MaterialSwitch(context).apply {
         contentDescription = context.getString(title)
+        // Check mark on the thumb when on, cross when off
+        thumbIconDrawable = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_checked),
+                AppCompatResources.getDrawable(context, com.capsul.app.R.drawable.ic_check))
+            addState(intArrayOf(),
+                AppCompatResources.getDrawable(context, com.capsul.app.R.drawable.ic_close))
+        }
         isChecked = prefs.getBoolean(key, true)
         setOnCheckedChangeListener { _, value -> prefs.edit().putBoolean(key, value).apply() }
     }
@@ -127,22 +164,36 @@ fun LinearLayout.option(key: String, icon: String, title: Int, sample: String) {
 }
 
 // A row that opens something
-fun LinearLayout.link(icon: String, title: Int, action: () -> Unit) {
-    val arrow = MaterialTextView(context).apply {
-        text = "›"
-        textSize = 24f
-    }
-    row(icon, context.getString(title), null, arrow).setOnClickListener { action() }
+fun LinearLayout.link(icon: Int, title: Int, action: () -> Unit) {
+    row(icon, context.getString(title), null, null).setOnClickListener { action() }
+}
+
+// A row that only shows information
+fun LinearLayout.info(icon: Int, title: String) {
+    row(icon, title, null, null)
 }
 
 /** A permission card with its button. */
-fun LinearLayout.step(title: String, why: String, button: String, granted: Boolean, grant: () -> Unit) {
-    card {
-        label(title, 18f)
-        label(why, 14f).setTextColor(tone(R.attr.colorOnSurfaceVariant))
-        button(button, grant).isEnabled = !granted
+fun LinearLayout.step(icon: Int, title: String, why: String, button: String, granted: Boolean, grant: () -> Unit) {
+    val content = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(context.dp(16), context.dp(16), context.dp(16), context.dp(10))
     }
-    (getChildAt(childCount - 1).layoutParams as LinearLayout.LayoutParams).topMargin = context.dp(12)
+    content.addView(badge(icon, R.attr.colorPrimaryContainer, R.attr.colorOnPrimaryContainer),
+        LinearLayout.LayoutParams(context.dp(40), context.dp(40)))
+    content.label(title, 18f)
+    content.label(why, 14f).setTextColor(tone(R.attr.colorOnSurfaceVariant))
+    content.button(button, grant).apply {
+        isEnabled = !granted
+        if (granted) setIconResource(com.capsul.app.R.drawable.ic_check)
+        iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START
+    }
+    addView(MaterialCardView(context).apply {
+        radius = context.dp(24).toFloat()
+        strokeWidth = 0
+        setCardBackgroundColor(tone(R.attr.colorSurfaceBright))
+        addView(content)
+    }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = context.dp(12) })
 }
 
 /** Title, power pill, and the two tabs side by side. */
@@ -158,6 +209,7 @@ fun Activity.header(column: LinearLayout, selected: Int) {
 
     val screens = listOf(MainActivity::class.java, SettingsActivity::class.java)
     val tabs = TabLayout(this)
+    tabs.setBackgroundColor(android.graphics.Color.TRANSPARENT)
     listOf(com.capsul.app.R.string.s_content, com.capsul.app.R.string.s_settings).forEachIndexed { index, title ->
         tabs.addTab(tabs.newTab().setText(title), index == selected)
     }

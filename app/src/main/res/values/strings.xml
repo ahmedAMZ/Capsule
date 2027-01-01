@@ -27,7 +27,7 @@
     <string name="s_reading_why">For download, media and timer progress. If greyed out: App info → ⋮ → Allow restricted settings</string>
     <string name="s_live_why">To show the capsule in the status bar</string>
     <string name="s_allow">Allow</string>
-    <string name="s_done">✓ Done</string>
+    <string name="s_done">Done</string>
     <string name="s_next_step">Continue</string>
     <string name="s_download">Download</string>
     <string name="s_playing">Playing</string>

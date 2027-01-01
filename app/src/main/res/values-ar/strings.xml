@@ -27,7 +27,7 @@
     <string name="s_reading_why">لمعرفة التحميل والتشغيل والمؤقت. لو الإذن رمادي: معلومات التطبيق ← ⋮ ← Allow restricted settings</string>
     <string name="s_live_why">لظهور الكبسولة في شريط الإشعارات</string>
     <string name="s_allow">السماح</string>
-    <string name="s_done">✓ تم</string>
+    <string name="s_done">تم</string>
     <string name="s_next_step">متابعة</string>
     <string name="s_download">تحميل</string>
     <string name="s_playing">تشغيل</string>
