@@ -12,7 +12,6 @@
     <string name="s_bar">شريط تقدم بدل الأرقام</string>
     <string name="s_icon">أيقونة التطبيق المشغّل</string>
     <string name="s_color">تلوين الشريط بلون التطبيق</string>
-    <string name="s_style">شكل الشريط</string>
     <string name="s_excluded">استثناء تطبيقات</string>
     <string name="s_language">اللغة</string>
     <string name="s_permissions">الأذونات</string>
@@ -35,10 +34,6 @@
     <string name="s_next_step">متابعة</string>
     <string name="s_download">تحميل</string>
     <string name="s_playing">تشغيل</string>
-    <string name="s_previous">السابق</string>
-    <string name="s_pause">إيقاف مؤقت</string>
-    <string name="s_play">تشغيل</string>
-    <string name="s_next">التالي</string>
     <string name="s_torch_on">الكشاف شغال</string>
     <string name="s_turn_off">إطفاء</string>
     <string name="s_charging_now">جاري الشحن</string>

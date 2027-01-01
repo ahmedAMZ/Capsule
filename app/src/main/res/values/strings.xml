@@ -12,7 +12,6 @@
     <string name="s_bar">Progress bar instead of numbers</string>
     <string name="s_icon">Playing app icon</string>
     <string name="s_color">App color on the bar</string>
-    <string name="s_style">Bar style</string>
     <string name="s_excluded">Excluded apps</string>
     <string name="s_language">Language</string>
     <string name="s_permissions">Permissions</string>
@@ -35,10 +34,6 @@
     <string name="s_next_step">Continue</string>
     <string name="s_download">Download</string>
     <string name="s_playing">Playing</string>
-    <string name="s_previous">Previous</string>
-    <string name="s_pause">Pause</string>
-    <string name="s_play">Play</string>
-    <string name="s_next">Next</string>
     <string name="s_torch_on">Flashlight is on</string>
     <string name="s_turn_off">Turn off</string>
     <string name="s_charging_now">Charging</string>

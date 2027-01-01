@@ -148,7 +148,8 @@ class CapsuleListener : NotificationListenerService() {
             download != null -> showDownload(download)
             player != null -> showMedia(player)
             torchId != null && on("torch") -> show("torch", base(getString(R.string.s_torch_on))
-                .setShortCriticalText("🔦")
+                .setSmallIcon(R.drawable.ic_torch)
+                .setShowWhen(false)
                 .addAction(0, getString(R.string.s_turn_off), action("torchOff")))
             on("charging") && battery.isCharging && level < 100 -> showCharging(battery)
             else -> {
@@ -165,7 +166,7 @@ class CapsuleListener : NotificationListenerService() {
         val max = extras.getInt(Notification.EXTRA_PROGRESS_MAX)
         val percent = (extras.getInt(Notification.EXTRA_PROGRESS) * 100L / max).toInt().coerceIn(0, 100)
         val title = extras.getCharSequence(Notification.EXTRA_TITLE) ?: getString(R.string.s_download)
-        val line = if (on("bar")) line(percent) else "$percent%"
+        val line = if (on("bar")) line(percent, false) else "$percent%"
         show(sbn.key, base(title).setShortCriticalText(line)
             .setSmallIcon(statusIcon(sbn))
             .setContentText("$percent%")
@@ -195,7 +196,7 @@ class CapsuleListener : NotificationListenerService() {
 
         if (duration > 0) {
             val percent = (position * 100 / duration).toInt().coerceIn(0, 100)
-            builder.setShortCriticalText(if (on("bar")) line(percent) else time)
+            builder.setShortCriticalText(if (on("bar")) line(percent, true) else time)
                 .setContentText("$time / ${DateUtils.formatElapsedTime(duration / 1000)}")
                 .setStyle(NotificationCompat.ProgressStyle()
                     .addProgressSegment(NotificationCompat.ProgressStyle.Segment(100).setColor(color))
@@ -206,9 +207,9 @@ class CapsuleListener : NotificationListenerService() {
         }
         if (on("controls")) {
             val playing = state.state == PlaybackState.STATE_PLAYING
-            builder.addAction(0, getString(R.string.s_previous), action("previous"))
-                .addAction(0, getString(if (playing) R.string.s_pause else R.string.s_play), action("toggle"))
-                .addAction(0, getString(R.string.s_next), action("next"))
+            builder.addAction(0, "◀◀\uFE0E", action("previous"))
+                .addAction(0, if (playing) "❚❚" else "▶\uFE0E", action("toggle"))
+                .addAction(0, "▶▶\uFE0E", action("next"))
         }
         show(player.packageName, builder)
     }
@@ -294,14 +295,11 @@ class CapsuleListener : NotificationListenerService() {
 
     private fun on(key: String) = prefs.getBoolean(key, true)
 
-    private fun line(percent: Int): String {
-        val filled = percent * 5 / 100
-        // The left-to-right mark keeps the bar direction in Arabic
-        return "\u200E" + when (prefs.getInt("style", 0)) {
-            1 -> "▰".repeat(percent * 6 / 100) + "▱".repeat(6 - percent * 6 / 100)
-            2 -> "●".repeat(percent * 6 / 100) + "○".repeat(6 - percent * 6 / 100)
-            else -> "━".repeat(filled) + "●" + "─".repeat(5 - filled)
-        }
+    // The left-to-right mark keeps the bar direction in Arabic
+    private fun line(percent: Int, dot: Boolean): String {
+        val length = if (dot) 5 else 6
+        val filled = percent * length / 100
+        return "\u200E" + "━".repeat(filled) + (if (dot) "●" else "") + "─".repeat(length - filled)
     }
 
     private val colors = HashMap<String, Int>()

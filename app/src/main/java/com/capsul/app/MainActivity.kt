@@ -45,14 +45,13 @@ class MainActivity : AppCompatActivity() {
             option("mediaFirst", R.string.s_media_first, "▶ › ⬇", false)
             option("controls", R.string.s_controls, "⏮ ⏯ ⏭")
             option("timer", R.string.s_timer, "⏱ 04:59")
-            option("torch", R.string.s_torch, "● 🔦")
+            option("torch", R.string.s_torch, "")
             option("charging", R.string.s_charging, "⚡ 45m 18W")
         }
         section(column, R.string.s_look) {
             option("bar", R.string.s_bar, "━━●───  ↔  45%")
             option("icon", R.string.s_icon, "▶ ━●────")
             option("color", R.string.s_color, "🟥 ━━●───")
-            button(getString(R.string.s_style)) { pickStyle() }
         }
         section(column, R.string.s_general) {
             button(getString(R.string.s_excluded)) { pickExcluded() }
@@ -95,21 +94,12 @@ class MainActivity : AppCompatActivity() {
             textDirection = View.TEXT_DIRECTION_LTR
             setTextColor(Color.WHITE)
             setPadding(dp(10), dp(3), dp(10), dp(3))
+            if (key == "torch") setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_torch, 0, 0, 0)
             background = GradientDrawable().apply {
                 setColor(0xFF303030.toInt())
                 cornerRadius = dp(20).toFloat()
             }
         }, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = dp(10) })
-    }
-
-    private fun pickStyle() {
-        MaterialAlertDialogBuilder(this)
-            .setTitle(getString(R.string.s_style))
-            .setSingleChoiceItems(arrayOf("━━●───", "▰▰▰▱▱▱", "●●●○○○"), prefs.getInt("style", 0)) { dialog, i ->
-                prefs.edit().putInt("style", i).apply()
-                dialog.dismiss()
-            }
-            .show()
     }
 
     private fun pickExcluded() {
