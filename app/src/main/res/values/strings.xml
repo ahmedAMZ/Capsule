@@ -2,7 +2,7 @@
     <string name="s_content">Content</string>
     <string name="s_look">Appearance</string>
     <string name="s_general">General</string>
-    <string name="s_downloads">Download progress</string>
+    <string name="s_downloads">Progress from any notification</string>
     <string name="s_media">Music and video</string>
     <string name="s_timer">Clock app timer</string>
     <string name="s_torch">Flashlight</string>
@@ -29,7 +29,7 @@
     <string name="s_allow">Allow</string>
     <string name="s_done">Done</string>
     <string name="s_next_step">Continue</string>
-    <string name="s_download">Download</string>
+    <string name="s_download">In progress</string>
     <string name="s_playing">Playing</string>
     <string name="s_torch_on">Flashlight is on</string>
     <string name="s_turn_off">Turn off</string>
@@ -52,9 +52,9 @@
     <string name="s_drink">Drink some water</string>
     <string name="s_drank">Done</string>
     <string name="s_later">In 2 hours</string>
-    <string name="s_finished">Download complete</string>
+    <string name="s_finished">Completed</string>
     <string name="s_cat_media">Media</string>
-    <string name="s_cat_downloads">Downloads</string>
+    <string name="s_cat_downloads">Progress</string>
     <string name="s_cat_time">Time and reminders</string>
     <string name="s_cat_device">Device</string>
     <string name="s_prayer">Prayer countdown</string>

@@ -2,7 +2,7 @@
     <string name="s_content">المحتوى</string>
     <string name="s_look">الشكل</string>
     <string name="s_general">عام</string>
-    <string name="s_downloads">تقدم التحميلات</string>
+    <string name="s_downloads">أي تقدم في الإشعارات</string>
     <string name="s_media">الموسيقى والفيديو</string>
     <string name="s_timer">مؤقت تطبيق الساعة</string>
     <string name="s_torch">الكشاف</string>
@@ -29,7 +29,7 @@
     <string name="s_allow">السماح</string>
     <string name="s_done">تم</string>
     <string name="s_next_step">متابعة</string>
-    <string name="s_download">تحميل</string>
+    <string name="s_download">جاري التنفيذ</string>
     <string name="s_playing">تشغيل</string>
     <string name="s_torch_on">الكشاف شغال</string>
     <string name="s_turn_off">إطفاء</string>
@@ -52,9 +52,9 @@
     <string name="s_drink">اشرب مية</string>
     <string name="s_drank">شربت</string>
     <string name="s_later">بعد ساعتين</string>
-    <string name="s_finished">اكتمل التحميل</string>
+    <string name="s_finished">اكتمل</string>
     <string name="s_cat_media">الميديا</string>
-    <string name="s_cat_downloads">التحميلات</string>
+    <string name="s_cat_downloads">شرائط التقدم</string>
     <string name="s_cat_time">الوقت والتذكيرات</string>
     <string name="s_cat_device">الجهاز</string>
     <string name="s_prayer">العد التنازلي للصلاة</string>

@@ -23,7 +23,9 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
+import android.widget.AbsSeekBar
 import android.widget.Chronometer
+import android.widget.ProgressBar
 import android.widget.FrameLayout
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -178,12 +180,12 @@ class CapsuleListener : NotificationListenerService() {
         val player = currentPlayer(controllers)
 
         val downloads = activeNotifications.orEmpty().filter {
-            val extras = it.notification.extras
             on("downloads") && it.packageName !in excluded &&
                 it.packageName != packageName &&
                 it.notification.category != Notification.CATEGORY_TRANSPORT &&
-                extras.getInt(Notification.EXTRA_PROGRESS_MAX) > 0 &&
-                extras.getInt(Notification.EXTRA_PROGRESS) < extras.getInt(Notification.EXTRA_PROGRESS_MAX)
+                // Skip apps that already show their own capsule
+                !it.notification.extras.getBoolean("android.requestPromotedOngoing") &&
+                percent(it) in 0..99
         }
         val download = downloads.firstOrNull()
         checkFinished(downloads)
@@ -358,10 +360,30 @@ class CapsuleListener : NotificationListenerService() {
         downloads.forEach { running[it.key] = it }
     }
 
+    // Progress from a standard bar, a bar in a custom layout, or a percentage in the text; -1 if none
     private fun percent(sbn: StatusBarNotification): Int {
-        val extras = sbn.notification.extras
-        val max = extras.getInt(Notification.EXTRA_PROGRESS_MAX)
-        return if (max > 0) (extras.getInt(Notification.EXTRA_PROGRESS) * 100L / max).toInt() else 0
+        val n = sbn.notification
+        val max = n.extras.getInt(Notification.EXTRA_PROGRESS_MAX)
+        if (max > 0) return (n.extras.getInt(Notification.EXTRA_PROGRESS) * 100L / max).toInt()
+        // Only ongoing ones from here, so an offer like "50% off" is not taken for progress
+        if (n.flags and Notification.FLAG_ONGOING_EVENT == 0) return -1
+        val bar = runCatching {
+            @Suppress("DEPRECATION")
+            val views = n.bigContentView ?: n.contentView
+            findBar(views!!.apply(applicationContext, FrameLayout(this)))
+        }.getOrNull()
+        if (bar != null) return (bar.progress * 100L / bar.max).toInt()
+        val text = listOf(Notification.EXTRA_TITLE, Notification.EXTRA_TEXT, Notification.EXTRA_SUB_TEXT)
+            .joinToString(" ") { n.extras.getCharSequence(it)?.toString().orEmpty() }
+        return Regex("(\\p{Nd}{1,3})\\s?[%٪]").find(text)?.groupValues?.get(1)?.toInt()
+            ?.takeIf { it <= 100 } ?: -1
+    }
+
+    private fun findBar(view: View): ProgressBar? = when {
+        view.visibility != View.VISIBLE -> null
+        view is ProgressBar -> view.takeIf { it !is AbsSeekBar && !it.isIndeterminate && it.max > 0 }
+        view is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { findBar(view.getChildAt(it)) }
+        else -> null
     }
 
     private fun showFinished(sbn: StatusBarNotification) {
@@ -376,8 +398,7 @@ class CapsuleListener : NotificationListenerService() {
 
     private fun showDownload(sbn: StatusBarNotification) {
         val extras = sbn.notification.extras
-        val max = extras.getInt(Notification.EXTRA_PROGRESS_MAX)
-        val percent = (extras.getInt(Notification.EXTRA_PROGRESS) * 100L / max).toInt().coerceIn(0, 100)
+        val percent = percent(sbn).coerceIn(0, 100)
         val title = extras.getCharSequence(Notification.EXTRA_TITLE) ?: getString(R.string.s_download)
         val builder = base(title)
             .setSmallIcon(statusIcon(sbn))
