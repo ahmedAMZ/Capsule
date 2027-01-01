@@ -44,7 +44,7 @@
     <string name="s_water">Water reminder</string>
     <string name="s_drink">Drink some water</string>
     <string name="s_drank">Done</string>
-    <string name="s_later">In 2 hours</string>
+    <string name="s_later">Later</string>
     <string name="s_finished">Completed</string>
     <string name="s_cat_media">Media</string>
     <string name="s_cat_downloads">Progress</string>
@@ -81,4 +81,20 @@
     <string name="s_location_why">To calculate prayer times. Approximate location is enough</string>
     <string name="s_auto_off">Auto off</string>
     <string name="s_sleep_for">Sleep %dm</string>
+    <string name="s_reminders">Reminders</string>
+    <string name="s_water_every">Water every</string>
+    <string name="s_break_every">Break every</string>
+    <string name="s_heat_limit">Battery heat limit</string>
+    <string name="s_degrees">%d°C</string>
+    <string name="s_durations">Timer buttons</string>
+    <string name="s_torch_first">Flashlight, first button</string>
+    <string name="s_torch_second">Flashlight, second button</string>
+    <string name="s_sleep_first">Sleep, first button</string>
+    <string name="s_sleep_second">Sleep, second button</string>
+    <string name="s_backup">Backup</string>
+    <string name="s_export">Save settings to a file</string>
+    <string name="s_import">Restore settings</string>
+    <string name="s_saved">Settings saved</string>
+    <string name="s_restored">Settings restored</string>
+    <string name="s_failed">That didn\'t work</string>
 </resources>

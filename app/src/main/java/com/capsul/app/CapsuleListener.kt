@@ -50,13 +50,18 @@ class CapsuleListener : NotificationListenerService() {
     private val handler = Handler(Looper.getMainLooper())
     private val tick = Runnable { refresh() }
     private var shownKey: String? = null
-    private var dismissedKey: String? = null
+    // The newest capsule is on top; swiping its card away shows the one before it
+    private var shownKind: String? = null
+    private val skipped = mutableSetOf<String>()
+    // The kinds now active, oldest first
+    private val arrived = LinkedHashSet<String>()
 
     private val sessions by lazy { getSystemService(MediaSessionManager::class.java) }
     private val component by lazy { ComponentName(this, CapsuleListener::class.java) }
     private val prefs by lazy { getSharedPreferences("capsul", MODE_PRIVATE) }
-    private val prefsChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
-        dismissedKey = null
+    private val prefsChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        // The app's own bookkeeping doesn't bring skipped cards back
+        if (key != "waterAt" && key != "lat" && key != "lon") skipped.clear()
         schedule()
     }
     private var torchId: String? = null
@@ -72,8 +77,6 @@ class CapsuleListener : NotificationListenerService() {
     private var posted = ""
     private var postedWhen = 0L
     private var testUntil = 0L
-    // Just after plugging in, charging goes ahead of everything else
-    private var plugUntil = 0L
     // The last app that played, and when it was paused
     private var lastPlayer: String? = null
     private var pausedAt = 0L
@@ -112,8 +115,9 @@ class CapsuleListener : NotificationListenerService() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
                 // Tapping the running timer again cancels it
-                "sleep15" -> setSleep(if (sleepMinutes == 15) 0 else 15)
-                "sleep30" -> setSleep(if (sleepMinutes == 30) 0 else 30)
+                "sleepA", "sleepB" -> duration(intent.action!!).let {
+                    setSleep(if (sleepMinutes == it) 0 else it)
+                }
                 Intent.ACTION_SCREEN_OFF -> screenOffAt = SystemClock.elapsedRealtime()
                 // Two minutes with the screen off counts as a rest
                 Intent.ACTION_SCREEN_ON -> if (SystemClock.elapsedRealtime() - screenOffAt >= 120_000) {
@@ -121,27 +125,25 @@ class CapsuleListener : NotificationListenerService() {
                     breakDone = 0
                 }
                 Intent.ACTION_POWER_CONNECTED -> {
-                    plugUntil = SystemClock.elapsedRealtime() + 15_000
-                    dismissedKey = null
+                    skipped.remove("charging")
                 }
                 Intent.ACTION_POWER_DISCONNECTED -> {
-                    plugUntil = 0
                     if (shownKey == "charging") hide()
                 }
                 "test" -> {
                     testUntil = SystemClock.elapsedRealtime() + 8_000
-                    dismissedKey = null
                 }
                 // An old wake-up for a timer that was changed does nothing
                 "torchTimeout" -> if (torchAt > 0 && SystemClock.elapsedRealtime() >= torchAt) endTorch()
                 // Tapping the running timer again cancels it
-                "torch5" -> setTorchTimer(if (torchMinutes == 5) 0 else 5)
-                "torch10" -> setTorchTimer(if (torchMinutes == 10) 0 else 10)
+                "torchA", "torchB" -> duration(intent.action!!).let {
+                    setTorchTimer(if (torchMinutes == it) 0 else it)
+                }
                 "playPause" -> lastController()?.let {
                     if (it.playbackState?.state == PlaybackState.STATE_PLAYING) it.transportControls.pause()
                     else it.transportControls.play()
                 }
-                "breakOk" -> breakDone = screenMinutes() / 30
+                "breakOk" -> breakDone = screenMinutes() / breakEvery()
                 "drank" -> nextWater(1)
                 "waterLater" -> nextWater(2)
                 "torchOff" -> torchId?.let { runCatching { camera.setTorchMode(it, false) } }
@@ -161,10 +163,10 @@ class CapsuleListener : NotificationListenerService() {
         sessions.addOnActiveSessionsChangedListener(sessionsChanged, component, handler)
         prefs.registerOnSharedPreferenceChangeListener(prefsChanged)
         val filter = IntentFilter(Intent.ACTION_POWER_CONNECTED)
-        listOf(Intent.ACTION_POWER_DISCONNECTED, "torchOff", "sleep15", "sleep30",
+        listOf(Intent.ACTION_POWER_DISCONNECTED, "torchOff", "sleepA", "sleepB",
             Intent.ACTION_BATTERY_CHANGED,
             Intent.ACTION_SCREEN_ON, Intent.ACTION_SCREEN_OFF, "breakOk", "drank", "waterLater",
-            "playPause", "torch5", "torch10", "torchTimeout", "test", "prayer", Intent.ACTION_TIME_TICK, Intent.ACTION_TIMEZONE_CHANGED)
+            "playPause", "torchA", "torchB", "torchTimeout", "test", "prayer", Intent.ACTION_TIME_TICK, Intent.ACTION_TIMEZONE_CHANGED)
             .forEach(filter::addAction)
         registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
         camera.registerTorchCallback(torch, handler)
@@ -187,12 +189,16 @@ class CapsuleListener : NotificationListenerService() {
     override fun onNotificationRemoved(sbn: StatusBarNotification, map: RankingMap, reason: Int) {
         if (sbn.packageName != packageName) schedule()
         else if (reason == REASON_CANCEL) {
-            dismissedKey = shownKey
+            when (shownKind) {
+                "test" -> testUntil = 0
+                else -> shownKind?.let(skipped::add)
+            }
             posted = ""
             if (shownKey == "heat") heatDone = true
-            if (shownKey == "break") breakDone = screenMinutes() / 30
+            if (shownKey == "break") breakDone = screenMinutes() / breakEvery()
             if (shownKey == "water") nextWater(1)
             if (shownKey?.startsWith("done:") == true) finished = null
+            schedule()
         }
     }
 
@@ -232,7 +238,8 @@ class CapsuleListener : NotificationListenerService() {
         val awake = getSystemService(PowerManager::class.java).isInteractive
         val minutes = screenMinutes()
         // The break reminder stays for one minute every half hour
-        val breakDue = awake && on("screen") && minutes >= 30 && minutes % 30 == 0L && minutes / 30 != breakDone
+        val breakDue = awake && on("screen") && minutes >= breakEvery() && minutes % breakEvery() == 0L &&
+            minutes / breakEvery() != breakDone
         val waterDue = awake && waterDue()
         val prayer = prayerSoon()
         since.keys.retainAll(activeNotifications.orEmpty().map { it.key }.toSet())
@@ -242,33 +249,50 @@ class CapsuleListener : NotificationListenerService() {
         val plugged = on("charging") && (registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
             ?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
 
+        val shows = buildMap<String, () -> Unit> {
+            if (hot && !heatDone && on("heat")) put("heat") { showHeat() }
+            if (call != null) put("call") {
+                showLive("call", call, R.string.s_call, R.drawable.ic_call,
+                    call.notification.actions?.take(3).orEmpty())
+            }
+            if (recording != null) put("record") {
+                showLive("record", recording, R.string.s_recording, R.drawable.ic_record,
+                    listOfNotNull(stopAction(recording.notification)))
+            }
+            if (waterDue) put("water") { showWater() }
+            if (breakDue) put("break") { showBreak(minutes) }
+            if (timer != null) put("timer") { showTimer(timer.first, timer.second) }
+            if (done != null) put("done") { showFinished(done) }
+            if (download != null) put("download") { showDownload(download) }
+            if (prayer != null)
+                put("prayer") { showPrayer(prayer.first, prayer.second) }
+            if (player != null) put("media") { showMedia(player) }
+            if (torchId != null && on("torch")) put("torch") { showTorch() }
+            if (plugged) put("charging") { showCharging(battery) }
+        }
+        // What ended leaves the line, what just started joins at the end
+        arrived.retainAll(shows.keys)
+        arrived.addAll(shows.keys)
+        val open = arrived.toList().asReversed()
+        skipped.retainAll(arrived)
+        // After the last one, start again; a single card stays swiped away
+        if (open.size > 1 && skipped.size == open.size) skipped.clear()
+        val kind = open.firstOrNull { it !in skipped }
+
         when {
-            plugged && SystemClock.elapsedRealtime() < plugUntil -> showCharging(battery)
-            SystemClock.elapsedRealtime() < testUntil -> show("test", base(getString(R.string.s_test))
+            SystemClock.elapsedRealtime() < testUntil -> show("test".also { shownKind = it }, base(getString(R.string.s_test))
                 .setContentText("45%")
                 .setShortCriticalText(if (on("bar")) line(45) else "45%")
                 .setStyle(NotificationCompat.ProgressStyle()
                     .addProgressSegment(NotificationCompat.ProgressStyle.Segment(100))
                     .setProgressTrackerIcon(IconCompat.createWithResource(this, R.drawable.ic_dot))
                     .setProgress(45)))
-            hot && !heatDone && on("heat") -> showHeat()
-            call != null -> showLive("call", call, R.string.s_call, R.drawable.ic_call,
-                call.notification.actions?.take(3).orEmpty())
-            recording != null -> showLive("record", recording, R.string.s_recording, R.drawable.ic_record,
-                listOfNotNull(stopAction(recording.notification)))
-            waterDue -> showWater()
-            breakDue -> showBreak(minutes)
-            timer != null -> showTimer(timer.first, timer.second)
-            done != null -> showFinished(done)
-            download != null -> showDownload(download)
-            prayer != null && "prayer:${prayer.second}" != dismissedKey ->
-                showPrayer(prayer.first, prayer.second)
-            player != null -> showMedia(player)
-            torchId != null && on("torch") -> showTorch()
-            plugged -> showCharging(battery)
+            kind != null -> {
+                shownKind = kind
+                shows.getValue(kind)()
+            }
             else -> {
                 hide()
-                dismissedKey = null
                 // Keep checking for the water reminder while the screen is on
                 if (awake && on("water")) handler.postDelayed(tick, 30_000)
                 return
@@ -390,8 +414,8 @@ class CapsuleListener : NotificationListenerService() {
             .setShowWhen(false)
             .addAction(0, getString(R.string.s_turn_off), action("torchOff"))
             .setContentText(getString(R.string.s_auto_off))
-            .addAction(0, label(5), action("torch5"))
-            .addAction(0, label(10), action("torch10"))
+            .addAction(0, label(duration("torchA")), action("torchA"))
+            .addAction(0, label(duration("torchB")), action("torchB"))
         if (torchAt > 0) builder
             .setWhen(System.currentTimeMillis() + torchAt - SystemClock.elapsedRealtime())
             .setShowWhen(true)
@@ -431,6 +455,9 @@ class CapsuleListener : NotificationListenerService() {
         return bitmap
     }
 
+    private fun duration(name: String) = prefs.getInt(name,
+        when (name) { "torchA" -> 5; "torchB" -> 10; "sleepA" -> 15; else -> 30 })
+
     private fun setSleep(minutes: Int) {
         handler.removeCallbacks(sleep)
         sleepMinutes = minutes
@@ -445,8 +472,9 @@ class CapsuleListener : NotificationListenerService() {
     // Warns at 42° and resets below 40°, so it does not flicker
     private fun checkHeat() {
         val degrees = temperature()
-        if (degrees >= 42) hot = true
-        else if (degrees < 40) {
+        val limit = prefs.getInt("heatLimit", 42)
+        if (degrees >= limit) hot = true
+        else if (degrees < limit - 2) {
             hot = false
             heatDone = false
         }
@@ -459,6 +487,8 @@ class CapsuleListener : NotificationListenerService() {
             .setShortCriticalText(degrees)
             .setContentText(degrees))
     }
+
+    private fun breakEvery() = prefs.getInt("breakEvery", 30)
 
     private fun screenMinutes() = (SystemClock.elapsedRealtime() - screenSince) / 60_000
 
@@ -479,8 +509,8 @@ class CapsuleListener : NotificationListenerService() {
         return System.currentTimeMillis() >= prefs.getLong("waterAt", 0)
     }
 
-    private fun nextWater(hours: Int) =
-        prefs.edit().putLong("waterAt", System.currentTimeMillis() + hours * 3_600_000L).apply()
+    private fun nextWater(times: Int) =
+        prefs.edit().putLong("waterAt", System.currentTimeMillis() + times * prefs.getInt("waterEvery", 60) * 60_000L).apply()
 
     private fun showWater() {
         show("water", base(getString(R.string.s_drink))
@@ -601,10 +631,11 @@ class CapsuleListener : NotificationListenerService() {
         else builder.setSmallIcon(R.drawable.ic_pause).setShortCriticalText(time)
         builder.addAction(0, getString(if (playing) R.string.s_pause else R.string.s_resume), action("playPause"))
         if (playing) {
-            for (minutes in listOf(15, 30)) {
+            for (name in listOf("sleepA", "sleepB")) {
+                val minutes = duration(name)
                 val label = (if (sleepMinutes == minutes) "✓ " else "") +
                     getString(R.string.s_sleep_for, minutes)
-                builder.addAction(0, label, action("sleep$minutes"))
+                builder.addAction(0, label, action(name))
             }
         }
         show(player.packageName, builder)
@@ -745,7 +776,6 @@ class CapsuleListener : NotificationListenerService() {
             .setRequestPromotedOngoing(true)
 
     private fun show(key: String, builder: NotificationCompat.Builder) {
-        if (key == dismissedKey) return
         shownKey = key
         val manager = NotificationManagerCompat.from(this)
         if (!manager.areNotificationsEnabled()) return

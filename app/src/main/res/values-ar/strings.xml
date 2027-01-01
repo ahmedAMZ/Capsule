@@ -44,7 +44,7 @@
     <string name="s_water">تذكير شرب المية</string>
     <string name="s_drink">اشرب مية</string>
     <string name="s_drank">شربت</string>
-    <string name="s_later">بعد ساعتين</string>
+    <string name="s_later">بعدين</string>
     <string name="s_finished">اكتمل</string>
     <string name="s_cat_media">الميديا</string>
     <string name="s_cat_downloads">شرائط التقدم</string>
@@ -81,4 +81,20 @@
     <string name="s_location_why">لحساب مواقيت الصلاة، ويكفي الموقع التقريبي</string>
     <string name="s_auto_off">إطفاء تلقائي</string>
     <string name="s_sleep_for">نوم %dد</string>
+    <string name="s_reminders">التذكيرات</string>
+    <string name="s_water_every">تذكير المية كل</string>
+    <string name="s_break_every">الاستراحة كل</string>
+    <string name="s_heat_limit">حد حرارة البطارية</string>
+    <string name="s_degrees">%d°م</string>
+    <string name="s_durations">أزرار المؤقتات</string>
+    <string name="s_torch_first">الكشاف، الزر الأول</string>
+    <string name="s_torch_second">الكشاف، الزر التاني</string>
+    <string name="s_sleep_first">النوم، الزر الأول</string>
+    <string name="s_sleep_second">النوم، الزر التاني</string>
+    <string name="s_backup">النسخ الاحتياطي</string>
+    <string name="s_export">حفظ الإعدادات في ملف</string>
+    <string name="s_import">استرجاع الإعدادات</string>
+    <string name="s_saved">تم حفظ الإعدادات</string>
+    <string name="s_restored">تم استرجاع الإعدادات</string>
+    <string name="s_failed">ما نفعش</string>
 </resources>
