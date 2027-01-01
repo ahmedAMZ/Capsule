@@ -18,6 +18,11 @@ class SettingsActivity : AppCompatActivity() {
         header(column, 1)
         section(column, R.string.s_look, Accent.PRIMARY) {
             option("bar", R.drawable.ic_bar, R.string.s_bar, "━━●───  ↔  45%")
+            link(R.drawable.ic_test, R.string.s_test) {
+                if (getSharedPreferences("capsul", MODE_PRIVATE).getBoolean("enabled", true))
+                    sendBroadcast(Intent("test").setPackage(packageName))
+                else toast(getString(R.string.s_test_off))
+            }
         }
         section(column, R.string.s_general, Accent.TERTIARY) {
             link(R.drawable.ic_language, R.string.s_language) {

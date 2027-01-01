@@ -64,4 +64,6 @@
     <string name="s_resume">تشغيل</string>
     <string name="s_call">مكالمات الإنترنت</string>
     <string name="s_recording">تسجيل الصوت والشاشة</string>
+    <string name="s_test">جرّب الكبسولة</string>
+    <string name="s_test_off">شغّل Capsul الأول</string>
 </resources>

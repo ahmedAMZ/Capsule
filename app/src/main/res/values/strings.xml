@@ -64,4 +64,6 @@
     <string name="s_resume">Play</string>
     <string name="s_call">Internet calls</string>
     <string name="s_recording">Voice and screen recording</string>
+    <string name="s_test">Try the capsule</string>
+    <string name="s_test_off">Turn Capsul on first</string>
 </resources>

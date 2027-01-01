@@ -62,12 +62,14 @@ class CapsuleListener : NotificationListenerService() {
     private val since = HashMap<String, Long>()
     // Apps showing a capsule of their own right now
     private var ownCapsule = emptySet<String>()
+    private var posted = ""
+    private var postedWhen = 0L
+    private var testUntil = 0L
     // The last app that played, and when it was paused
     private var lastPlayer: String? = null
     private var pausedAt = 0L
     private var screenSince = SystemClock.elapsedRealtime()
     private var screenOffAt = 0L
-    private var screenHidden = false
     private var breakDone = 0L
     // Downloads in progress, and the last one that finished
     private val running = HashMap<String, StatusBarNotification>()
@@ -103,8 +105,11 @@ class CapsuleListener : NotificationListenerService() {
                 // Two minutes with the screen off counts as a rest
                 Intent.ACTION_SCREEN_ON -> if (SystemClock.elapsedRealtime() - screenOffAt >= 120_000) {
                     screenSince = SystemClock.elapsedRealtime()
-                    screenHidden = false
                     breakDone = 0
+                }
+                "test" -> {
+                    testUntil = SystemClock.elapsedRealtime() + 8_000
+                    dismissedKey = null
                 }
                 "playPause" -> lastController()?.let {
                     if (it.playbackState?.state == PlaybackState.STATE_PLAYING) it.transportControls.pause()
@@ -133,7 +138,7 @@ class CapsuleListener : NotificationListenerService() {
         listOf(Intent.ACTION_POWER_DISCONNECTED, "torchOff", "sleep",
             Intent.ACTION_BATTERY_CHANGED,
             Intent.ACTION_SCREEN_ON, Intent.ACTION_SCREEN_OFF, "breakOk", "drank", "waterLater",
-            "playPause", "prayer", Intent.ACTION_TIME_TICK, Intent.ACTION_TIMEZONE_CHANGED)
+            "playPause", "test", "prayer", Intent.ACTION_TIME_TICK, Intent.ACTION_TIMEZONE_CHANGED)
             .forEach(filter::addAction)
         registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
         camera.registerTorchCallback(torch, handler)
@@ -157,8 +162,8 @@ class CapsuleListener : NotificationListenerService() {
         if (sbn.packageName != packageName) schedule()
         else if (reason == REASON_CANCEL) {
             dismissedKey = shownKey
+            posted = ""
             if (shownKey == "heat") heatDone = true
-            if (shownKey == "screen") screenHidden = true
             if (shownKey == "break") breakDone = screenMinutes() / 30
             if (shownKey == "water") nextWater(1)
             if (shownKey?.startsWith("done:") == true) finished = null
@@ -170,7 +175,7 @@ class CapsuleListener : NotificationListenerService() {
         handler.postDelayed(tick, 200)
     }
 
-    // Repeats every second only while something is active
+    // Repeats every few seconds only while something is active
     private fun refresh() {
         handler.removeCallbacks(tick)
         if (!on("sleep")) setSleep(0)
@@ -209,6 +214,13 @@ class CapsuleListener : NotificationListenerService() {
         val call = if (on("call")) internetCall() else null
         val recording = if (on("record")) recording() else null
         when {
+            SystemClock.elapsedRealtime() < testUntil -> show("test", base(getString(R.string.s_test))
+                .setContentText("45%")
+                .setShortCriticalText(if (on("bar")) line(45) else "45%")
+                .setStyle(NotificationCompat.ProgressStyle()
+                    .addProgressSegment(NotificationCompat.ProgressStyle.Segment(100))
+                    .setProgressTrackerIcon(IconCompat.createWithResource(this, R.drawable.ic_dot))
+                    .setProgress(45)))
             hot && !heatDone && on("heat") -> showHeat()
             call != null -> showLive("call", call, R.string.s_call, R.drawable.ic_call,
                 call.notification.actions?.take(3).orEmpty())
@@ -227,7 +239,6 @@ class CapsuleListener : NotificationListenerService() {
                 .setShowWhen(false)
                 .addAction(0, getString(R.string.s_turn_off), action("torchOff")))
             on("charging") && battery.isCharging && level < 100 -> showCharging(battery)
-            awake && on("screen") && !screenHidden -> showScreen(minutes)
             else -> {
                 hide()
                 dismissedKey = null
@@ -236,7 +247,7 @@ class CapsuleListener : NotificationListenerService() {
                 return
             }
         }
-        handler.postDelayed(tick, 1000)
+        handler.postDelayed(tick, 3000)
     }
 
     // The next prayer once it is 30 minutes away; before that, sets a wake-up for it
@@ -376,14 +387,6 @@ class CapsuleListener : NotificationListenerService() {
 
     private fun screenMinutes() = (SystemClock.elapsedRealtime() - screenSince) / 60_000
 
-    private fun showScreen(minutes: Long) {
-        val time = getString(R.string.s_minutes, minutes)
-        show("screen", base(getString(R.string.s_screen))
-            .setSmallIcon(R.drawable.ic_screen)
-            .setShortCriticalText(time)
-            .setContentText(time))
-    }
-
     private fun showBreak(minutes: Long) {
         show("break", base(getString(R.string.s_break))
             .setSmallIcon(R.drawable.ic_break)
@@ -508,18 +511,19 @@ class CapsuleListener : NotificationListenerService() {
 
         if (duration > 0) {
             val percent = (position * 100 / duration).toInt().coerceIn(0, 100)
-            builder.setShortCriticalText(if (on("bar")) line(percent) else time)
-            builder.setContentText("$time / ${DateUtils.formatElapsedTime(duration / 1000)}")
+            if (on("bar")) builder.setShortCriticalText(line(percent))
+            builder.setContentText(DateUtils.formatElapsedTime(duration / 1000))
                 .setStyle(NotificationCompat.ProgressStyle()
                     .addProgressSegment(NotificationCompat.ProgressStyle.Segment(100).setColor(color))
                     .setProgressTrackerIcon(IconCompat.createWithResource(this, R.drawable.ic_dot).setTint(color))
                     .setProgress(percent))
         } else {
             // Live streams have no length, so show the elapsed time
-            builder.setShortCriticalText(time).setContentText(time)
+            builder.setContentText(getString(R.string.s_playing))
         }
         val playing = state.state == PlaybackState.STATE_PLAYING
-        if (!playing) builder.setSmallIcon(R.drawable.ic_pause).setShortCriticalText(time)
+        if (playing) builder.setWhen(System.currentTimeMillis() - position).setShowWhen(true).setUsesChronometer(true)
+        else builder.setSmallIcon(R.drawable.ic_pause).setShortCriticalText(time)
         builder.addAction(0, getString(if (playing) R.string.s_pause else R.string.s_resume), action("playPause"))
         if (playing && on("sleep")) {
             val left = (sleepAt - SystemClock.elapsedRealtime() + 59_999) / 60_000
@@ -603,10 +607,11 @@ class CapsuleListener : NotificationListenerService() {
     }
 
     private fun showTimer(sbn: StatusBarNotification, left: Long) {
-        val time = DateUtils.formatElapsedTime((left + 999) / 1000)
         val builder = base(getString(R.string.s_timer))
-            .setShortCriticalText(time)
-            .setContentText(time)
+            .setWhen(System.currentTimeMillis() + left)
+            .setShowWhen(true)
+            .setUsesChronometer(true)
+            .setChronometerCountDown(true)
             .setSmallIcon(statusIcon(sbn))
             .setContentIntent(sbn.notification.contentIntent)
         sbn.notification.actions?.take(3)?.forEach { builder.addAction(0, it.title, it.actionIntent) }
@@ -665,10 +670,26 @@ class CapsuleListener : NotificationListenerService() {
         if (key == dismissedKey) return
         shownKey = key
         val manager = NotificationManagerCompat.from(this)
-        if (manager.areNotificationsEnabled()) manager.notify(1, builder.build())
+        if (!manager.areNotificationsEnabled()) return
+        val n = builder.build()
+        val counting = n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)
+        // Reposted at least every 10 seconds, to pick up late artwork
+        val content = listOf(key, SystemClock.elapsedRealtime() / 10_000, counting,
+            n.extras.getCharSequence(Notification.EXTRA_TITLE),
+            n.extras.getCharSequence(Notification.EXTRA_TEXT),
+            n.extras.getCharSequence("android.shortCriticalText"),
+            n.extras.getInt(Notification.EXTRA_PROGRESS),
+            n.actions?.joinToString { it.title.toString() }).joinToString("|")
+        if (content == posted && (!counting || kotlin.math.abs(n.`when` - postedWhen) < 1500)) return
+        posted = content
+        postedWhen = n.`when`
+        manager.notify(1, n)
     }
 
-    private fun hide() = NotificationManagerCompat.from(this).cancel(1)
+    private fun hide() {
+        posted = ""
+        NotificationManagerCompat.from(this).cancel(1)
+    }
 
     private companion object {
         const val CHANNEL = "capsule"

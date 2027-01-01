@@ -36,7 +36,7 @@ class MainActivity : AppCompatActivity() {
         }
         section(column, R.string.s_cat_time, Accent.TERTIARY) {
             option("timer", R.drawable.ic_timer, R.string.s_timer, "04:59")
-            option("screen", R.drawable.ic_screen, R.string.s_screen, "24m")
+            option("screen", R.drawable.ic_screen, R.string.s_screen, "30m")
             option("water", R.drawable.ic_water, R.string.s_water, "1h › 2h")
             prayer = option("prayer", R.drawable.ic_prayer, R.string.s_prayer, "29:59", false).apply {
                 setOnCheckedChangeListener { _, on ->
