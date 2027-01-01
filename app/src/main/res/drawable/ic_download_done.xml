@@ -1,7 +1,7 @@
-<!-- Material Symbols Rounded: download_done (Google, Apache 2.0) -->
+<!-- Material Symbols Rounded, weight 700: download_done (Google, Apache 2.0) -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp" android:viewportWidth="960" android:viewportHeight="960">
     <group android:translateY="960">
-        <path android:fillColor="#FFFFFF" android:pathData="m380-422 357-357q9-9 21-8.5t21 9.34q9 8.84 9 21T779-736L401-358q-9 9-21 9t-21-9L181-536q-9-8.8-8.5-20.9.5-12.1 9.34-21.1 8.84-9 21-9t21.16 9l156 156ZM230-160q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h500q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H230Z"/>
+        <path android:fillColor="#FFFFFF" android:pathData="m380-470 344-344q14.4-14 33.7-13.5 19.3.5 33.3 14.45 14 13.94 14 33Q805-761 791-747L414-369q-14.36 14-34.18 14T346-369L169-547q-14-13.93-14-32.97Q155-599 168.84-613t33.3-14q19.46 0 33.86 14l144 143ZM222-135q-19.75 0-33.37-13.68Q175-162.35 175-182.18q0-19.82 13.63-33.32Q202.25-229 222-229h516q19.63 0 33.81 13.68Q786-201.65 786-181.82q0 19.82-14.19 33.32Q757.63-135 738-135H222Z"/>
     </group>
 </vector>
