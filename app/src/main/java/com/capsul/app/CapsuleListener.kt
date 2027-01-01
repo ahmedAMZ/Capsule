@@ -11,6 +11,8 @@ import android.os.BatteryManager
 import android.content.ComponentName
 import android.content.SharedPreferences
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.Color
 import android.media.MediaMetadata
 import android.media.session.MediaController
@@ -197,7 +199,6 @@ class CapsuleListener : NotificationListenerService() {
             player != null -> showMedia(player)
             torchId != null && on("torch") -> show("torch", base(getString(R.string.s_torch_on))
                 .setSmallIcon(R.drawable.ic_torch)
-                .setColor(0xFFFFD600.toInt())
                 .setShowWhen(false)
                 .addAction(0, getString(R.string.s_turn_off), action("torchOff")))
             on("charging") && battery.isCharging && level < 100 -> showCharging(battery)
@@ -316,8 +317,7 @@ class CapsuleListener : NotificationListenerService() {
         val max = extras.getInt(Notification.EXTRA_PROGRESS_MAX)
         val percent = (extras.getInt(Notification.EXTRA_PROGRESS) * 100L / max).toInt().coerceIn(0, 100)
         val title = extras.getCharSequence(Notification.EXTRA_TITLE) ?: getString(R.string.s_download)
-        val line = if (on("bar")) line(percent) else "$percent%"
-        show(sbn.key, base(title).setShortCriticalText(line)
+        val builder = base(title)
             .setSmallIcon(statusIcon(sbn))
             .setLargeIcon(colorIcon(sbn.packageName))
             .setContentText("$percent%")
@@ -325,7 +325,10 @@ class CapsuleListener : NotificationListenerService() {
             .setStyle(NotificationCompat.ProgressStyle()
                 .addProgressSegment(NotificationCompat.ProgressStyle.Segment(100))
                 .setProgressTrackerIcon(IconCompat.createWithResource(this, R.drawable.ic_dot))
-                .setProgress(percent)))
+                .setProgress(percent))
+        if (on("bar")) builder.setSmallIcon(barIcon(percent)).setShowWhen(false)
+        else builder.setShortCriticalText("$percent%")
+        show(sbn.key, builder)
     }
 
     private fun showMedia(player: MediaController) {
@@ -352,8 +355,9 @@ class CapsuleListener : NotificationListenerService() {
 
         if (duration > 0) {
             val percent = (position * 100 / duration).toInt().coerceIn(0, 100)
-            builder.setShortCriticalText(if (on("bar")) line(percent) else time)
-                .setContentText("$time / ${DateUtils.formatElapsedTime(duration / 1000)}")
+            if (on("bar")) builder.setSmallIcon(barIcon(percent)).setShowWhen(false)
+            else builder.setShortCriticalText(time)
+            builder.setContentText("$time / ${DateUtils.formatElapsedTime(duration / 1000)}")
                 .setStyle(NotificationCompat.ProgressStyle()
                     .addProgressSegment(NotificationCompat.ProgressStyle.Segment(100).setColor(color))
                     .setProgressTrackerIcon(IconCompat.createWithResource(this, R.drawable.ic_dot).setTint(color))
@@ -457,11 +461,23 @@ class CapsuleListener : NotificationListenerService() {
 
     private fun on(key: String) = prefs.getBoolean(key, true)
 
-    // Same shape as the bar in the app icon: thick line, upright handle, thin track.
-    // The left-to-right mark keeps the direction in Arabic.
-    private fun line(percent: Int): String {
-        val filled = percent.coerceIn(0, 100) * 5 / 100
-        return "\u200E" + "━".repeat(filled) + "┃" + "─".repeat(5 - filled)
+    // The bar from the app icon, drawn as the capsule's own icon. The system tints it,
+    // but keeps the transparency, so the unfilled part stays faded.
+    private fun barIcon(percent: Int): IconCompat {
+        val bitmap = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            strokeWidth = 13f
+            strokeCap = Paint.Cap.ROUND
+        }
+        val knob = 15f + 66f * percent.coerceIn(0, 100) / 100
+        paint.alpha = 0x66
+        canvas.drawLine(15f, 48f, 81f, 48f, paint)
+        paint.alpha = 0xFF
+        canvas.drawLine(15f, 48f, knob, 48f, paint)
+        canvas.drawCircle(knob, 48f, 15f, paint)
+        return IconCompat.createWithBitmap(bitmap)
     }
 
     // Large icons keep their own colors; the system never tints them
