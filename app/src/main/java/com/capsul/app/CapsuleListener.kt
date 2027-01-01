@@ -175,6 +175,7 @@ class CapsuleListener : NotificationListenerService() {
             .setContentIntent(sbn.notification.contentIntent)
             .setStyle(NotificationCompat.ProgressStyle()
                 .addProgressSegment(NotificationCompat.ProgressStyle.Segment(100))
+                .setProgressTrackerIcon(IconCompat.createWithResource(this, R.drawable.ic_dot))
                 .setProgress(percent)))
     }
 
@@ -205,6 +206,7 @@ class CapsuleListener : NotificationListenerService() {
                 .setContentText("$time / ${DateUtils.formatElapsedTime(duration / 1000)}")
                 .setStyle(NotificationCompat.ProgressStyle()
                     .addProgressSegment(NotificationCompat.ProgressStyle.Segment(100).setColor(color))
+                    .setProgressTrackerIcon(IconCompat.createWithResource(this, R.drawable.ic_dot).setTint(color))
                     .setProgress(percent))
         } else {
             // Live streams have no length, so show the elapsed time
@@ -300,11 +302,11 @@ class CapsuleListener : NotificationListenerService() {
 
     private fun on(key: String) = prefs.getBoolean(key, true)
 
-    // Thick for the finished part, thin for the rest, like Android's own bar.
+    // Same shape as the bar in the app icon: thick line, round knob, thin track.
     // The left-to-right mark keeps the direction in Arabic.
     private fun line(percent: Int): String {
-        val filled = percent * 6 / 100
-        return "\u200E" + "▬".repeat(filled) + "─".repeat(6 - filled)
+        val filled = percent.coerceIn(0, 100) * 5 / 100
+        return "\u200E" + "━".repeat(filled) + "●" + "─".repeat(5 - filled)
     }
 
     // Large icons keep their own colors; the system never tints them

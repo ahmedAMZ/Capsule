@@ -71,8 +71,14 @@ class MediaCardActivity : AppCompatActivity() {
         slider = Slider(this).apply {
             labelBehavior = com.google.android.material.slider.LabelFormatter.LABEL_GONE
             trackActiveTintList = ColorStateList.valueOf(Color.WHITE)
-            trackInactiveTintList = ColorStateList.valueOf(0x55FFFFFF)
+            trackInactiveTintList = ColorStateList.valueOf(0x66FFFFFF)
             thumbTintList = ColorStateList.valueOf(Color.WHITE)
+            // Like the app icon: one rounded line with a round knob
+            trackHeight = dp(5)
+            thumbWidth = dp(12)
+            thumbHeight = dp(12)
+            thumbTrackGapSize = 0
+            trackStopIndicatorSize = 0
             addOnSliderTouchListener(object : Slider.OnSliderTouchListener {
                 override fun onStartTrackingTouch(slider: Slider) {
                     dragging = true
